@@ -27,11 +27,12 @@ export default function CallPeriodCharts({ rangeStart, rangeEnd, year, onYearCha
   const [selectedMonth, setSelectedMonth] = useState<number | null>(null);
   const [hoveredMonth, setHoveredMonth] = useState<number | null>(null);
   const [tooltipPoint, setTooltipPoint] = useState<TooltipPoint | null>(null);
+  const [meanHovered, setMeanHovered] = useState(false);
   const [meanMetric, setMeanMetric] = useState<ChartMetric>('total');
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
-    setLoading(true); setError(''); setSelectedMonth(null); setHoveredMonth(null);
+    setLoading(true); setError(''); setSelectedMonth(null); setHoveredMonth(null); setMeanHovered(false);
     const load = async () => {
       try {
         const ranges = annualRanges(year, asOf);
@@ -82,7 +83,7 @@ export default function CallPeriodCharts({ rangeStart, rangeEnd, year, onYearCha
           <span aria-hidden="true" style={{ display: 'inline-block', width: 11, height: 11, marginRight: 6, background: item.color }} />{item.label}
         </span>)}
         <label style={{ fontSize: 12 }}>Média de <select aria-label="Serie da media mensal" value={meanMetric}
-          onChange={event => setMeanMetric(event.target.value as ChartMetric)}>
+          onChange={event => { setMeanMetric(event.target.value as ChartMetric); setMeanHovered(false); }}>
           {series.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}
         </select></label>
       </div>
@@ -136,22 +137,36 @@ export default function CallPeriodCharts({ rangeStart, rangeEnd, year, onYearCha
                 } }}/>}
             </g>;
           })}
-          {mean !== null && <g pointerEvents="none">
-            <line x1={plotLeft} x2={plotRight} y1={chartY(mean)} y2={chartY(mean)}
-              stroke="var(--text)" strokeWidth={2} strokeDasharray="7 5"/>
-            <text x={plotRight - 4} y={Math.max(20, chartY(mean) - 8)}
-              textAnchor="end" fill="var(--text)" fontSize={11}>Média: {fmt(mean)}</text>
-          </g>}
+          {mean !== null && <>
+            <g pointerEvents="none">
+              <line x1={plotLeft} x2={plotRight} y1={chartY(mean)} y2={chartY(mean)}
+                stroke="var(--text)" strokeWidth={2} strokeDasharray="7 5"/>
+              <text x={plotRight - 4} y={Math.max(20, chartY(mean) - 8)}
+                textAnchor="end" fill="var(--text)" fontSize={11}>Média: {fmt(mean)}</text>
+            </g>
+            <rect data-testid="monthly-mean-hit-target" x={plotLeft} y={chartY(mean) - 7}
+              width={plotRight - plotLeft} height={14} fill="transparent"
+              role="button" tabIndex={0} aria-label={`Média de ${meanLabel.toLowerCase()}: ${fmt(mean)} chamadas`}
+              style={{ cursor: 'help' }}
+              onMouseEnter={event => { setMeanHovered(true); setTooltipPoint(pointFromMouse(event)); }}
+              onMouseMove={event => setTooltipPoint(pointFromMouse(event))}
+              onMouseLeave={() => setMeanHovered(false)}
+              onFocus={event => { setMeanHovered(true); setTooltipPoint(pointFromFocus(event)); }}
+              onBlur={() => setMeanHovered(false)} />
+          </>}
         </svg>
       </div>}
-      <ChartTooltip open={Boolean(highlighted)} point={tooltipPoint}
-        title={highlightedIndex === null ? '' : `${months[highlightedIndex]} / ${year}`}
-        values={highlighted ? [
+      <ChartTooltip open={meanHovered ? mean !== null : Boolean(highlighted)} point={tooltipPoint}
+        title={meanHovered ? `Média de ${meanLabel.toLowerCase()}` : highlightedIndex === null ? '' : `${months[highlightedIndex]} / ${year}`}
+        values={meanHovered && mean !== null ? [
+          { label: 'Média mensal', value: fmt(mean) },
+          { label: 'Meses considerados', value: String(data.meanMonthCount) },
+        ] : highlighted ? [
           ...series.map(item => ({ label: item.label, value: fmt(highlighted[item.key]), color: item.color })),
           { label: 'Sem atendimento', value: fmt(highlighted.nao_atendidas) },
           { label: 'Outras', value: fmt(highlighted.outras) },
         ] : []}
-        note={highlighted?.status === 'partial' ? 'Mês corrente: dados parciais.' : undefined}/>
+        note={!meanHovered && highlighted?.status === 'partial' ? 'Mês corrente: dados parciais.' : undefined}/>
       {selected && <p role="status" style={{ fontSize: 12 }}>{months[selected.month]}: {fmt(selected.total)} recebidas; {fmt(selected.atendidas)} atendidas; {fmt(selected.abandonadas)} abandonadas; {fmt(selected.nao_atendidas)} sem atendimento; {fmt(selected.outras)} outras.</p>}
       <p style={{ fontSize: 12 }}>{mean === null ? 'Media indisponivel: nenhum mes encerrado com registros.' : `Linha tracejada: media de ${meanLabel.toLowerCase()} = ${fmt(mean)}, em ${data?.meanMonthCount} meses encerrados com registros.`}</p>
       <p style={{ fontSize: 11, opacity: .75 }}>Mês corrente, meses futuros e meses sem registros não entram na média. Ausência de registros não comprova volume zero. A presença de dados também não comprova a integração completa do histórico.</p>

@@ -18,10 +18,11 @@ export default function HourlyLineChart({ start, end, refreshKey }: { start: str
   const [selected, setSelected] = useState<number | null>(null);
   const [hovered, setHovered] = useState<number | null>(null);
   const [tooltipPoint, setTooltipPoint] = useState<TooltipPoint | null>(null);
+  const [meanHovered, setMeanHovered] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
-    setLoading(true); setError(''); setSelected(null); setHovered(null);
+    setLoading(true); setError(''); setSelected(null); setHovered(null); setMeanHovered(false);
     const load = async () => {
       try {
         const response = await fetch(`/api/chamadas/por-hora?start=${start}&end=${end}`, { cache: 'no-store', signal: controller.signal });
@@ -81,11 +82,21 @@ export default function HourlyLineChart({ start, end, refreshKey }: { start: str
             onBlur={() => setHovered(null)}
             onClick={event => { setTooltipPoint(pointFromMouse(event)); setSelected(selected === row.hora ? null : row.hora); }}
             onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelected(selected === row.hora ? null : row.hora); } }} />)}
+          {mean !== null && <rect data-testid="hourly-mean-hit-target" x={48} y={y(mean) - 7} width={842} height={14}
+            fill="transparent" role="button" tabIndex={0} aria-label={`Média de recebidas: ${fmt(mean)} chamadas por hora`}
+            style={{ cursor: 'help' }}
+            onMouseEnter={event => { setMeanHovered(true); setTooltipPoint(pointFromMouse(event)); }}
+            onMouseMove={event => setTooltipPoint(pointFromMouse(event))}
+            onMouseLeave={() => setMeanHovered(false)}
+            onFocus={event => { setMeanHovered(true); setTooltipPoint(pointFromFocus(event)); }}
+            onBlur={() => setMeanHovered(false)} />}
         </svg>
       </div>
-      <ChartTooltip open={Boolean(activeRow)} point={tooltipPoint}
-        title={activeRow ? `${activeRow.hora}h – ${activeRow.hora}h59` : ''}
-        values={activeRow ? [
+      <ChartTooltip open={meanHovered ? mean !== null : Boolean(activeRow)} point={tooltipPoint}
+        title={meanHovered ? 'Média de recebidas' : activeRow ? `${activeRow.hora}h – ${activeRow.hora}h59` : ''}
+        values={meanHovered && mean !== null ? [
+          { label: 'Média por hora', value: fmt(mean) },
+        ] : activeRow ? [
           ...series.map(item => ({ label: item.label, value: fmt(activeRow[item.key]), color: item.color })),
           { label: 'Sem atendimento', value: fmt(activeRow.nao_atendidas) },
           { label: 'Outras', value: fmt(activeRow.outras) },

@@ -4,7 +4,7 @@ import { useEffect, useId, useState, type FocusEvent, type MouseEvent } from 're
 import type { ChartMetric } from '@/lib/call-chart-data';
 import { availableAnnualMean } from '@/lib/ligsim-report-data';
 import styles from './call-center.module.css';
-import ChartTooltip, { pointFromMouse, pointFromFocus } from './chart-tooltip';
+import ChartTooltip, { pointFromMouse, pointFromFocus, type TooltipPoint } from './chart-tooltip';
 
 type Metric = { key: ChartMetric; current: number; previous: number; variation: number | null; mean: number };
 type Props = {
@@ -49,10 +49,12 @@ function axisCeiling(values: number[]): number {
 export default function AnnualVerticalColumns({ metrics, year, hasCurrent, hasPrevious, meanMetric }: Props) {
   const tooltipId = useId();
   const [hovered, setHovered] = useState<HoveredColumn | null>(null);
+  const [meanHovered, setMeanHovered] = useState(false);
+  const [meanPoint, setMeanPoint] = useState<TooltipPoint | null>(null);
   // Prevent stale overlays while moving between years or scrolling the chart.
-  useEffect(() => { setHovered(null); }, [year, hasCurrent, hasPrevious]);
+  useEffect(() => { setHovered(null); setMeanHovered(false); }, [year, hasCurrent, hasPrevious, meanMetric]);
   useEffect(() => {
-    const dismiss = () => setHovered(null);
+    const dismiss = () => { setHovered(null); setMeanHovered(false); };
     window.addEventListener('scroll', dismiss, true);
     window.addEventListener('resize', dismiss);
     return () => {
@@ -161,15 +163,26 @@ export default function AnnualVerticalColumns({ metrics, year, hasCurrent, hasPr
           <text x={centers[index]} y={bottom + 31} textAnchor="middle"
             fontSize="14" fontWeight="600" fill="var(--text)">{labels[metric.key]}</text>
         </g>)}
-        {mean !== null && <g pointerEvents="none">
-          <line data-testid={hasBothYears ? 'annual-mean-horizontal-line' : 'annual-reference-horizontal-line'}
-            x1={left} x2={right} y1={scaleY(mean)} y2={scaleY(mean)}
-            stroke={meanColor} strokeWidth={hasBothYears ? 3 : 2} strokeDasharray={hasBothYears ? '9 6' : '5 7'}/>
-          <text x={right - 6} y={Math.max(top + 12, scaleY(mean) - 10)}
-            textAnchor="end" fontSize="12" fontWeight="700" fill={meanColor}>
-            {hasBothYears ? 'Média' : 'Ref. ' + referenceYear}: {format(mean)}
-          </text>
-        </g>}
+        {mean !== null && <>
+          <g pointerEvents="none">
+            <line data-testid={hasBothYears ? 'annual-mean-horizontal-line' : 'annual-reference-horizontal-line'}
+              x1={left} x2={right} y1={scaleY(mean)} y2={scaleY(mean)}
+              stroke={meanColor} strokeWidth={hasBothYears ? 3 : 2} strokeDasharray={hasBothYears ? '9 6' : '5 7'}/>
+            <text x={right - 6} y={Math.max(top + 12, scaleY(mean) - 10)}
+              textAnchor="end" fontSize="12" fontWeight="700" fill={meanColor}>
+              {hasBothYears ? 'Média' : 'Ref. ' + referenceYear}: {format(mean)}
+            </text>
+          </g>
+          <rect data-testid="annual-mean-hit-target" x={left} y={scaleY(mean) - 7}
+            width={right - left} height={14} fill="transparent" role="button" tabIndex={0}
+            aria-label={`${hasBothYears ? 'Média entre anos' : 'Referência do ano ' + referenceYear} de ${labels[meanMetric].toLowerCase()}: ${format(mean)} chamadas`}
+            style={{ cursor: 'help' }}
+            onMouseEnter={event => { setMeanHovered(true); setMeanPoint(pointFromMouse(event)); }}
+            onMouseMove={event => setMeanPoint(pointFromMouse(event))}
+            onMouseLeave={() => setMeanHovered(false)}
+            onFocus={event => { setMeanHovered(true); setMeanPoint(pointFromFocus(event)); }}
+            onBlur={() => setMeanHovered(false)} />
+        </>}
         <text x={(left + right) / 2} y={409} textAnchor="middle" fontSize="12" fill="var(--cc-muted)">
           Indicadores de chamadas
         </text>
@@ -177,10 +190,13 @@ export default function AnnualVerticalColumns({ metrics, year, hasCurrent, hasPr
     </div>
 
     <ChartTooltip id={tooltipId} testId="annual-column-tooltip"
-      open={Boolean(hovered && highlighted)}
-      point={hovered ? { x: hovered.x, y: hovered.y } : null}
-      title={hovered && highlighted ? labels[highlighted.key] + ' · ' + hovered.year : ''}
-      values={hovered && highlighted ? [
+      open={meanHovered ? mean !== null : Boolean(hovered && highlighted)}
+      point={meanHovered ? meanPoint : hovered ? { x: hovered.x, y: hovered.y } : null}
+      title={meanHovered ? (hasBothYears ? 'Média entre anos' : 'Referência anual') + ' · ' + labels[meanMetric] : hovered && highlighted ? labels[highlighted.key] + ' · ' + hovered.year : ''}
+      values={meanHovered && mean !== null ? [
+        { label: hasBothYears ? 'Média de chamadas' : 'Referência ' + referenceYear, value: format(mean) },
+        { label: 'Série', value: labels[meanMetric] },
+      ] : hovered && highlighted ? [
         { label: 'Chamadas', value: format(hovered.year === year ? highlighted.current : highlighted.previous), color: hovered.year === year ? currentColor : previousColor },
         { label: hasBothYears ? 'Média entre anos' : 'Referência ' + referenceYear,
           value: hoveredMean === null ? '—' : format(hoveredMean) },

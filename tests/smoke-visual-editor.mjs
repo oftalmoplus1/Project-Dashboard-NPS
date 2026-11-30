@@ -220,6 +220,14 @@ try {
   assert.equal(await page.getByRole('button', { name: 'Salvar agora' }).isDisabled(), true);
   assert.equal(await page.getByRole('button', { name: 'Publicar', exact: true }).isDisabled(), true);
  });
+ await check('phase 4E precheck blocks publication without network writes', async () => {
+  const precheck = page.getByTestId('publication-precheck');
+  await precheck.waitFor();
+  assert.match(await precheck.innerText(), /Pré-validação para publicação/);
+  assert.match(await precheck.innerText(), /Adicione pelo menos um componente/);
+  assert.equal(await page.getByRole('button', { name: 'Publicar', exact: true }).isDisabled(), true);
+  assert.equal(layoutWrites, 0, 'a local publication precheck must never write a draft');
+ });
  await check('theme preference survives F5 on the standalone editor', async () => {
   await page.evaluate(() => localStorage.setItem('dashboard-theme','dark'));
   await page.reload();
@@ -248,6 +256,9 @@ try {
   await catalog.getByRole('button', { name: /^Linhas/ }).click();
   const cards = page.getByTestId('editor-block');
   assert.equal(await cards.count(), 2);
+  const precheck = page.getByTestId('publication-precheck');
+  assert.match(await precheck.innerText(), /Selecione uma fonte de dados/);
+  assert.equal(await page.getByRole('button', { name: 'Publicar', exact: true }).isDisabled(), true);
   const frames = await cards.evaluateAll(items => items.map(item => {
    const r = item.getBoundingClientRect();
    return { x: r.x, y: r.y, w: r.width, h: r.height };

@@ -30,6 +30,17 @@ import ChartTooltip, { pointFromMouse, pointFromFocus } from './chart-tooltip';
 />
 ```
 
+## Linha de média — comportamento obrigatório
+
+Toda linha horizontal tracejada de média (ou referência anual) deve apresentar o **tooltip padrão** ao aproximar o mouse da linha e ao receber foco via teclado. Este comportamento é obrigatório em novos gráficos e deve ser preservado em refatorações.
+
+- Detectar proximidade pelo sistema de coordenadas do SVG, usando `isNearSvgMean` de `components/chart-tooltip.tsx` com `getScreenCTM().inverse()`, em vez de depender exclusivamente de uma área SVG transparente estreita.
+- Usar `onMouseMoveCapture` no SVG para priorizar o tooltip da média quando o cursor está próximo da linha, mesmo que a área de interação de uma barra, ponto ou faixa esteja sobreposta.
+- Manter um alvo acessível com `Tab` e rótulo claro para a linha, sem prejudicar o tooltip das séries quando o cursor sair da média.
+- Exibir o nome da métrica e seu valor formatado em pt-BR. No comparativo anual, distinguir **média entre anos** de **referência de um único ano**.
+- Não alterar fórmula, fonte de dados, filtros ou visual da linha ao introduzir o tooltip.
+- Critério de regressão: em cada gráfico por hora, por mês e comparativo anual, mover o mouse sobre a linha tracejada deve mostrar o tooltip da média (não o da barra ou faixa); afastar o mouse deve restaurar o tooltip habitual. Validar também foco via teclado e gráfico responsivo.
+
 ## Gráficos da área Call Center
 
 | Gráfico | Aplicação |

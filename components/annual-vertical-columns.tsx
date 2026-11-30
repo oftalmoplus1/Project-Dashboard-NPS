@@ -4,7 +4,7 @@ import { useEffect, useId, useState, type FocusEvent, type MouseEvent } from 're
 import type { ChartMetric } from '@/lib/call-chart-data';
 import { availableAnnualMean } from '@/lib/ligsim-report-data';
 import styles from './call-center.module.css';
-import ChartTooltip, { pointFromMouse, pointFromFocus, type TooltipPoint } from './chart-tooltip';
+import ChartTooltip, { isNearSvgMean, pointFromMouse, pointFromFocus, type TooltipPoint } from './chart-tooltip';
 
 type Metric = { key: ChartMetric; current: number; previous: number; variation: number | null; mean: number };
 type Props = {
@@ -143,7 +143,14 @@ export default function AnnualVerticalColumns({ metrics, year, hasCurrent, hasPr
         viewBox="0 0 920 415" xmlns="http://www.w3.org/2000/svg"
         role="img"
         aria-label={'Gráfico de colunas verticais agrupadas comparando ' + (year - 1) + ' e ' + year +
-          ' nos indicadores recebidas, atendidas e abandonadas. O eixo vertical representa o volume de chamadas.'}>
+          ' nos indicadores recebidas, atendidas e abandonadas. O eixo vertical representa o volume de chamadas.'}
+        onMouseMoveCapture={event => {
+          if (mean === null) return;
+          const overMean = isNearSvgMean(event.currentTarget, event.clientX, event.clientY, scaleY(mean), left, right);
+          setMeanHovered(overMean);
+          if (overMean) setMeanPoint(pointFromMouse(event));
+        }}
+        onMouseLeave={() => setMeanHovered(false)}>
         <text x="20" y="18" fontSize="12" fill="var(--cc-muted)">Chamadas</text>
         {[0, 1, 2, 3, 4].map(index => {
           const tickValue = maximum * index / 4;

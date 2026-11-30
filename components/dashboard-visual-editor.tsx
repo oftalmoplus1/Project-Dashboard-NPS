@@ -17,6 +17,7 @@ import { useEditorDraftAutosave } from './use-editor-draft-autosave';
 import { useEditorQueueSnapshot, type SnapshotPreviewState } from './use-editor-queue-snapshot';
 import EditorQueueSnapshotBlock from './editor-queue-snapshot-block';
 import { DEFAULT_QUEUE_SETTINGS, type QueueViewSettings, type QueueSortField, type QueueLimit } from '@/lib/editor-queue-settings';
+import { assessEditorPublication } from '@/lib/editor-publication-eligibility';
 
 type DashboardInfo = { id: string; nome: string; topicoNome: string };
 type Dragged = { mode: 'new'; kind: VisualKind } | { mode: 'move'; id: string };
@@ -111,6 +112,8 @@ export default function DashboardVisualEditor({ dashboard }: { dashboard: Dashbo
   nextLocalId.current = 0;
  });
  const selected = useMemo(() => blocks.find(block => block.id === selectedId) ?? null, [blocks, selectedId]);
+ // This is a diagnostic only; the authenticated server must revalidate before publication.
+ const publicationAssessment = useMemo(() => assessEditorPublication(blocks), [blocks]);
  const snapshotEnabled = autosave.status !== 'loading' && blocks.some(block =>
   block.source === 'listar_filas' && ['kpi','table','bar'].includes(block.kind)
   && (block.metric === '' || ['received','answered','abandoned'].includes(block.metric)));
@@ -368,6 +371,29 @@ export default function DashboardVisualEditor({ dashboard }: { dashboard: Dashbo
      <span className={styles.counter}>{blocks.length} / {EDITOR_MAX_BLOCKS}</span>
     </div>
     {feedback && <div className={styles.error} role="alert">{feedback}</div>}
+    {!preview && <section className={styles.publicationPrecheck}
+     aria-label="Pré-validação para publicação" data-testid="publication-precheck">
+     <div className={styles.publicationPrecheckTitle}>
+      <strong>Pré-validação para publicação · Fase 4E</strong>
+      <span>Somente diagnóstico — Publicar permanece desabilitado</span>
+     </div>
+     {autosave.status === 'loading' ? <p>Carregando configuração para análise...</p> : <>
+      <p data-testid="publication-precheck-summary">
+       {publicationAssessment.issues.length} pendência(s) identificada(s)
+       {publicationAssessment.blockedComponents > 0
+        ? ' em ' + publicationAssessment.blockedComponents + ' componente(s)' : ''}.
+      </p>
+      <ul>
+       {publicationAssessment.issues.slice(0, 4).map((issue, index) =>
+        <li key={(issue.blockId ?? 'layout') + '-' + issue.code + '-' + index}>
+         {issue.blockId && <strong>{issue.blockTitle}: </strong>}{issue.message}
+        </li>)}
+      </ul>
+      {publicationAssessment.issues.length > 4 && <p>
+       E mais {publicationAssessment.issues.length - 4} pendência(s). Revise todos os componentes.
+      </p>}
+     </>}
+    </section>}
     <div className={styles.canvasScroll}>
      <div ref={canvasRef} className={styles.canvas} data-testid="editor-canvas"
       onDragOver={event => { event.preventDefault(); event.dataTransfer.dropEffect = 'move'; }}

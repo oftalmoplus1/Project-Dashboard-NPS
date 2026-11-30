@@ -76,7 +76,7 @@ CREATE TABLE dashboard_catalog.versoes_publicadas (
  CONSTRAINT versoes_dashboard_id_unico UNIQUE (dashboard_id, id),
  CONSTRAINT versoes_restaurada_fk FOREIGN KEY (dashboard_id, versao_restaurada_id)
    REFERENCES dashboard_catalog.versoes_publicadas(dashboard_id, id)
-   ON DELETE RESTRICT
+   ON DELETE SET NULL (versao_restaurada_id)
 );
 
 ALTER TABLE dashboard_catalog.dashboards

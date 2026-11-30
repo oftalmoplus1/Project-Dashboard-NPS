@@ -220,6 +220,21 @@ try {
   assert.equal(await page.getByRole('button', { name: 'Salvar agora' }).isDisabled(), true);
   assert.equal(await page.getByRole('button', { name: 'Publicar', exact: true }).isDisabled(), true);
  });
+ await check('theme preference survives F5 on the standalone editor', async () => {
+  await page.evaluate(() => localStorage.setItem('dashboard-theme','dark'));
+  await page.reload();
+  await page.getByTestId('visual-editor').waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
+  assert.equal(await page.evaluate(() =>
+   getComputedStyle(document.documentElement).colorScheme), 'dark');
+  await page.evaluate(() => localStorage.setItem('dashboard-theme','light'));
+  await page.reload();
+  await page.getByTestId('visual-editor').waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'light');
+  assert.equal(await page.evaluate(() =>
+   getComputedStyle(document.documentElement).colorScheme), 'light');
+  assert.equal(layoutWrites, 0, 'switching themes must not save dashboard layout');
+ });
  await check('catalog has all 8 requested component types', async () => {
   const catalog = page.getByRole('complementary', { name: 'Catálogo de componentes' });
   const expected = ['Cartão KPI', 'Linhas', 'Barras', 'Área', 'Pizza', 'Rosca', 'Tabela', 'Texto'];

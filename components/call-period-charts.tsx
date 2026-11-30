@@ -165,7 +165,7 @@ export default function CallPeriodCharts({ rangeStart, rangeEnd, year, onYearCha
       </div>}
       <ChartTooltip open={meanHovered ? mean !== null : Boolean(highlighted)} point={tooltipPoint}
         title={meanHovered ? `Média de ${meanLabel.toLowerCase()}` : highlightedIndex === null ? '' : `${months[highlightedIndex]} / ${year}`}
-        values={meanHovered && mean !== null ? [
+        values={meanHovered && mean !== null && data !== null ? [
           { label: 'Média mensal', value: fmt(mean) },
           { label: 'Meses considerados', value: String(data.meanMonthCount) },
         ] : highlighted ? [

@@ -403,6 +403,29 @@ try {
     assert.match(await floating.innerText(), new RegExp(String(year)));
     assert.match(await floating.innerText(), /chamadas/i);
     assert.match(await floating.innerText(), /Média entre anos/);
+    // Full-width transparent mean hit area stays keyboard-focusable, but it
+    // must not steal mouse events from bars that cross the mean line.
+    const meanTarget = page.getByTestId('annual-mean-hit-target');
+    assert.equal(await meanTarget.getAttribute('pointer-events'), 'none');
+    const meanHover = await chart.evaluate(svg => {
+      const meanLine = svg.querySelector('[data-testid="annual-mean-horizontal-line"]');
+      const point = svg.createSVGPoint();
+      point.x = 850; // A line segment between/outside the plotted columns.
+      point.y = Number(meanLine.getAttribute('y1'));
+      const screen = point.matrixTransform(svg.getScreenCTM());
+      return { x: screen.x, y: screen.y };
+    });
+    await page.mouse.move(meanHover.x, meanHover.y);
+    await floating.waitFor({ state: 'visible' });
+    assert.equal(await floating.locator('strong').innerText(), 'Média entre anos · Atendidas',
+      'hovering the mean line outside columns must preserve its tooltip');
+    await meanTarget.focus();
+    await floating.waitFor({ state: 'visible' });
+    assert.equal(await floating.locator('strong').innerText(), 'Média entre anos · Atendidas',
+      'mean tooltip remains available from the keyboard');
+    await totalColumn.hover();
+    assert.equal(await floating.locator('strong').innerText(), 'Recebidas · ' + year,
+      'hovering a column must take precedence over the mean tooltip');
     const tooltipBounds = await floating.evaluate(element => {
       const rect = element.getBoundingClientRect();
       return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom, width: window.innerWidth, height: window.innerHeight };
@@ -451,9 +474,17 @@ try {
     assert.match(await page.getByRole('region', { name: 'Comparativo anual' }).innerText(), /Variação: — \(histórico de um dos anos ausente\)/);
     await totalColumn.hover();
     await floating.waitFor();
+    assert.equal(await floating.locator('strong').innerText(), 'Recebidas · ' + year,
+      'the single-year reference line must not intercept a column');
     assert.match(await floating.innerText(), new RegExp('Referência ' + year));
     assert.match(await floating.innerText(), /Variação/);
     assert.match(await floating.innerText(), /sem dados em/);
+    await meanTarget.focus();
+    assert.equal(await floating.locator('strong').innerText(), 'Referência anual · Atendidas',
+      'keyboard tooltip also works with only one observed year');
+    await totalColumn.focus();
+    assert.equal(await floating.locator('strong').innerText(), 'Recebidas · ' + year,
+      'keyboard focus returns to the column tooltip after mean focus');
 
     await page.setViewportSize({ width: 375, height: 900 });
     await settleLayout();

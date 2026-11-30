@@ -146,7 +146,12 @@ export default function AnnualVerticalColumns({ metrics, year, hasCurrent, hasPr
           ' nos indicadores recebidas, atendidas e abandonadas. O eixo vertical representa o volume de chamadas.'}
         onMouseMoveCapture={event => {
           if (mean === null) return;
-          const overMean = isNearSvgMean(event.currentTarget, event.clientX, event.clientY, scaleY(mean), left, right);
+          // Columns take precedence over the mean-line hit area where they cross.
+          // Otherwise a reference line can suppress a column's own tooltip.
+          const overColumn = event.target instanceof Element &&
+            event.target.closest('[data-testid^="annual-column-"]') !== null;
+          const overMean = !overColumn && isNearSvgMean(
+            event.currentTarget, event.clientX, event.clientY, scaleY(mean), left, right);
           setMeanHovered(overMean);
           if (overMean) setMeanPoint(pointFromMouse(event));
         }}
@@ -180,13 +185,15 @@ export default function AnnualVerticalColumns({ metrics, year, hasCurrent, hasPr
               {hasBothYears ? 'Média' : 'Ref. ' + referenceYear}: {format(mean)}
             </text>
           </g>
+          {/*
+            The full-width keyboard hit target must not intercept the columns.
+            Pointer hover is detected by the SVG capture handler above, while
+            tab focus remains available here for an accessible mean tooltip.
+          */}
           <rect data-testid="annual-mean-hit-target" x={left} y={scaleY(mean) - 7}
             width={right - left} height={14} fill="transparent" role="button" tabIndex={0}
+            pointerEvents="none"
             aria-label={`${hasBothYears ? 'Média entre anos' : 'Referência do ano ' + referenceYear} de ${labels[meanMetric].toLowerCase()}: ${format(mean)} chamadas`}
-            style={{ cursor: 'help' }}
-            onMouseEnter={event => { setMeanHovered(true); setMeanPoint(pointFromMouse(event)); }}
-            onMouseMove={event => setMeanPoint(pointFromMouse(event))}
-            onMouseLeave={() => setMeanHovered(false)}
             onFocus={event => { setMeanHovered(true); setMeanPoint(pointFromFocus(event)); }}
             onBlur={() => setMeanHovered(false)} />
         </>}

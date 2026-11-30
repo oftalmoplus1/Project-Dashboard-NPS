@@ -64,6 +64,8 @@ BEGIN
  THEN RAISE EXCEPTION 'Estado mudou sem RPC'; END IF;
 END $$;
 
+\ir editor-4e3a-read-assert.sql
+
 -- Um rollback que apagaria uma versao deve falhar ANTES de remover a estrutura.
 -- Usamos psql com ON_ERROR_STOP desativado somente na verificacao do erro esperado.
 \set ON_ERROR_STOP off

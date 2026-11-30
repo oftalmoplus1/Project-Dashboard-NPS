@@ -12,10 +12,15 @@ BEGIN
  END IF;
 END $$;
 
--- Layout sintetico com texto completo. Nao valida renderer real.
+-- Layout sintetico com texto completo em dashboard exclusivo, sem versao anterior.
+INSERT INTO dashboard_catalog.dashboards (id,nome,estado,codigo,criado_por)
+VALUES ('00000000-0000-4000-8000-000000000031',
+ 'Publicacao sintetica 4E.3B','rascunho',NULL,
+ '00000000-0000-4000-8000-000000000001');
+-- Nao valida renderer real.
 INSERT INTO dashboard_catalog.editor_layout_rascunhos
  (dashboard_id,blocos,revisao,atualizado_por)
-VALUES ('00000000-0000-4000-8000-000000000030',
+VALUES ('00000000-0000-4000-8000-000000000031',
  '[{"id":"intro","kind":"text","title":"Aviso","x":0,"y":0,"w":3,"h":2,"source":null,"metric":"","chartOrientation":"vertical","text":"Ola"}]'::jsonb,
  7,'00000000-0000-4000-8000-000000000001')
 ON CONFLICT (dashboard_id) DO UPDATE SET
@@ -27,7 +32,7 @@ DO $$
 BEGIN
  BEGIN
   PERFORM public.dashboard_editor_publicar_primeira_versao(
-   '00000000-0000-4000-8000-000000000030',7,0);
+   '00000000-0000-4000-8000-000000000031',7,0);
   RAISE EXCEPTION 'Gestor conseguiu publicar';
  EXCEPTION WHEN insufficient_privilege THEN NULL;
  END;
@@ -38,13 +43,13 @@ DO $$
 BEGIN
  BEGIN
   PERFORM public.dashboard_editor_publicar_primeira_versao(
-   '00000000-0000-4000-8000-000000000030',7,0);
+   '00000000-0000-4000-8000-000000000031',7,0);
   RAISE EXCEPTION 'Allowlist vazia permitiu publicacao';
  EXCEPTION WHEN SQLSTATE '55000' THEN NULL;
  END;
  BEGIN
   PERFORM public.dashboard_editor_publicar_primeira_versao(
-   '00000000-0000-4000-8000-000000000030',6,0);
+   '00000000-0000-4000-8000-000000000031',6,0);
   RAISE EXCEPTION 'Revisao obsoleta foi aceita';
  EXCEPTION WHEN SQLSTATE '40001' THEN NULL;
  END;
@@ -54,9 +59,9 @@ RESET ROLE;
 DO $$
 BEGIN
  IF EXISTS (SELECT 1 FROM dashboard_catalog.versoes_publicadas
-  WHERE dashboard_id='00000000-0000-4000-8000-000000000030')
+  WHERE dashboard_id='00000000-0000-4000-8000-000000000031')
  OR (SELECT estado FROM dashboard_catalog.dashboards
-  WHERE id='00000000-0000-4000-8000-000000000030') <> 'rascunho'
+  WHERE id='00000000-0000-4000-8000-000000000031') <> 'rascunho'
  THEN RAISE EXCEPTION 'Tentativa bloqueada modificou publicacao'; END IF;
 END $$;
 
@@ -71,12 +76,12 @@ DECLARE v_id uuid;v_num bigint;v_rev bigint;
 BEGIN
  SELECT p.versao_id,p.numero,p.revisao_publicacao INTO v_id,v_num,v_rev
  FROM public.dashboard_editor_publicar_primeira_versao(
-  '00000000-0000-4000-8000-000000000030',7,0) p;
+  '00000000-0000-4000-8000-000000000031',7,0) p;
  IF v_id IS NULL OR v_num<>1 OR v_rev<>1 THEN
   RAISE EXCEPTION 'Primeira publicacao incompleta'; END IF;
  BEGIN
   PERFORM public.dashboard_editor_publicar_primeira_versao(
-   '00000000-0000-4000-8000-000000000030',7,0);
+   '00000000-0000-4000-8000-000000000031',7,0);
   RAISE EXCEPTION 'Publicacao duplicada';
  EXCEPTION WHEN no_data_found THEN NULL;
  END;
@@ -86,14 +91,14 @@ RESET ROLE;
 DO $$
 BEGIN
  IF (SELECT COUNT(*) FROM dashboard_catalog.versoes_publicadas
-  WHERE dashboard_id='00000000-0000-4000-8000-000000000030')<>1
+  WHERE dashboard_id='00000000-0000-4000-8000-000000000031')<>1
  OR (SELECT COUNT(*) FROM dashboard_catalog.auditoria
   WHERE acao='publicar_primeira_versao'
-   AND objeto_id='00000000-0000-4000-8000-000000000030')<>1
+   AND objeto_id='00000000-0000-4000-8000-000000000031')<>1
  OR (SELECT estado FROM dashboard_catalog.dashboards
-  WHERE id='00000000-0000-4000-8000-000000000030')<>'publicado'
+  WHERE id='00000000-0000-4000-8000-000000000031')<>'publicado'
  OR (SELECT revisao_publicacao FROM dashboard_catalog.dashboards
-  WHERE id='00000000-0000-4000-8000-000000000030')<>1
+  WHERE id='00000000-0000-4000-8000-000000000031')<>1
  OR (SELECT COUNT(*) FROM dashboard_catalog.permissoes_dashboard_personalizado)<>0
  OR (SELECT COUNT(*) FROM dashboard_catalog.dashboards
   WHERE codigo IS NOT NULL AND estado='publicado')<>5 THEN
@@ -105,9 +110,9 @@ END $$;
 UPDATE dashboard_catalog.dashboards SET
  estado='rascunho',publicado_em=NULL,primeira_publicacao_em=NULL,
  versao_ativa_id=NULL,revisao_publicacao=0
-WHERE id='00000000-0000-4000-8000-000000000030';
+WHERE id='00000000-0000-4000-8000-000000000031';
 DELETE FROM dashboard_catalog.versoes_publicadas
-WHERE dashboard_id='00000000-0000-4000-8000-000000000030';
+WHERE dashboard_id='00000000-0000-4000-8000-000000000031';
 DROP FUNCTION public.dashboard_editor_publicar_primeira_versao(uuid,bigint,bigint);
 DROP FUNCTION dashboard_catalog.publicar_primeira_versao(uuid,bigint,bigint);
 DROP TABLE dashboard_catalog.renderizadores_publicacao_homologados;

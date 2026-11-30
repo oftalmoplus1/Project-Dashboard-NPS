@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { RpcRow } from '@/lib/call-dashboard-aggregates';
 import { annualRanges, localToday, monthlyData, parseAggregateRows, type ChartMetric } from '@/lib/call-chart-data';
 import HourlyLineChart from './hourly-line-chart';
-import ChartTooltip, { pointFromMouse, pointFromFocus, type TooltipPoint } from './chart-tooltip';
+import ChartTooltip, { isNearSvgMean, pointFromMouse, pointFromFocus, type TooltipPoint } from './chart-tooltip';
 
 const series = [
   { key: 'atendidas', label: 'Atendidas', color: '#12b981' },
@@ -92,7 +92,14 @@ export default function CallPeriodCharts({ rangeStart, rangeEnd, year, onYearCha
       {data && <div style={{ width: '100%', overflowX: 'auto', marginBottom: 12 }}
         aria-label="Gráfico de colunas verticais agrupadas por mês. Passe o mouse ou use Tab para detalhar cada mês.">
         <svg viewBox="0 0 1140 355" role="group" aria-label="Atendidas, recebidas e abandonadas por mês"
-          style={{ display: 'block', width: '100%', minWidth: 770, height: 'auto' }}>
+          style={{ display: 'block', width: '100%', minWidth: 770, height: 'auto' }}
+          onMouseMoveCapture={event => {
+            if (mean === null) return;
+            const overMean = isNearSvgMean(event.currentTarget, event.clientX, event.clientY, chartY(mean), plotLeft, plotRight);
+            setMeanHovered(overMean);
+            if (overMean) setTooltipPoint(pointFromMouse(event));
+          }}
+          onMouseLeave={() => setMeanHovered(false)}>
           {[0, 1, 2, 3, 4].map(tick => {
             const value = ceiling * tick / 4;
             const y = chartY(value);

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { parseHourlyRows, sumCounts, type HourRow } from '@/lib/call-chart-data';
-import ChartTooltip, { pointFromMouse, pointFromFocus, type TooltipPoint } from './chart-tooltip';
+import ChartTooltip, { isNearSvgMean, pointFromMouse, pointFromFocus, type TooltipPoint } from './chart-tooltip';
 
 const series = [
   { key: 'atendidas', label: 'Atendidas', color: '#12b981' },
@@ -60,7 +60,14 @@ export default function HourlyLineChart({ start, end, refreshKey }: { start: str
     {rows && <>
       <div style={{ overflowX: 'auto' }}>
         <svg viewBox="0 0 920 315" role="group" aria-label="Chamadas recebidas, atendidas e abandonadas por hora; selecione uma hora para detalhar"
-          style={{ display: 'block', width: '100%', minWidth: 620, height: 'auto' }}>
+          style={{ display: 'block', width: '100%', minWidth: 620, height: 'auto' }}
+          onMouseMoveCapture={event => {
+            if (mean === null) return;
+            const overMean = isNearSvgMean(event.currentTarget, event.clientX, event.clientY, y(mean), 48, 890);
+            setMeanHovered(overMean);
+            if (overMean) setTooltipPoint(pointFromMouse(event));
+          }}
+          onMouseLeave={() => setMeanHovered(false)}>
           {[0, 1, 2, 3, 4].map(index => <g key={index}>
             <line x1={48} x2={890} y1={y(ceiling * index / 4)} y2={y(ceiling * index / 4)} stroke="var(--border)" strokeDasharray="3 4" />
             <text x={38} y={y(ceiling * index / 4) + 4} textAnchor="end" fontSize={11} fill="var(--muted)">{fmt(ceiling * index / 4)}</text>

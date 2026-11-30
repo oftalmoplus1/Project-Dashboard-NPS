@@ -26,6 +26,22 @@ export function pointFromFocus(event: { currentTarget: Element }): TooltipPoint 
   return { x: bounds.left + bounds.width / 2, y: bounds.top + Math.min(bounds.height / 2, 24) };
 }
 
+/** Convert pointer coordinates into the SVG viewBox before testing a mean-line hit.
+ * This works with responsive SVG scaling, horizontal scroll and nested chart elements.
+ */
+export function isNearSvgMean(
+  svg: SVGSVGElement, clientX: number, clientY: number,
+  lineY: number, left: number, right: number, tolerance = 9,
+): boolean {
+  const transform = svg.getScreenCTM();
+  if (!transform) return false;
+  const pointer = svg.createSVGPoint();
+  pointer.x = clientX;
+  pointer.y = clientY;
+  const local = pointer.matrixTransform(transform.inverse());
+  return local.x >= left && local.x <= right && Math.abs(local.y - lineY) <= tolerance;
+}
+
 export default function ChartTooltip({ open, point, title, values, note, id, testId }: Props) {
   const [mounted, setMounted] = useState(false);
   const tooltipRef = useRef<HTMLDivElement | null>(null);

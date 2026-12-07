@@ -206,6 +206,12 @@ try {
     assert.equal(await page.getByRole('button',{name:'Atualizar',exact:true}).isVisible(),true);
     assert.equal(await page.locator('html').getAttribute('data-theme'),originalTheme);
   });
+  await check('overview attendance rate uses the validated snapshot and one-decimal display',async()=>{
+    const attendance=page.getByRole('region',{name:'Taxa de atendimento',exact:true});
+    await attendance.getByText('66,7%',{exact:true}).waitFor();
+    await attendance.getByText('Atendidas / recebidas',{exact:true}).waitFor();
+    await attendance.getByText('Comparação mensal e anual indisponível.',{exact:true}).waitFor();
+  });
   await check('abandonment formula ignores incompatible legacy percentage', async () => {
     assert.match(await page.getByRole('region', { name: 'Taxa de abandono', exact: true }).innerText(), /8,33%/);
   });
@@ -257,9 +263,7 @@ try {
     assert.equal(result.menuBorder, '1px', 'single subtle separator remains below the tabs');
     assert.equal(result.count, 4, 'keep the four configured Call Center dashboards');
   });
-  await check('overview KPI cards use validated answer rate and never fabricate return metrics',async()=>{
-    const attendance=page.getByRole('region',{name:'Taxa de atendimento',exact:true});
-    await attendance.getByText('66,7%',{exact:true}).waitFor();
+  await check('recovery cards never fabricate return metrics',async()=>{
     for(const label of ['Ligações sem retorno','Taxa de recuperação']){
       const card=page.getByRole('region',{name:label,exact:true});
       await card.getByText('—',{exact:true}).waitFor();

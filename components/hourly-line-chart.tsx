@@ -1,118 +1,134 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
-import { parseHourlyRows, sumCounts, type HourRow } from '@/lib/call-chart-data';
-import ChartTooltip, { isNearSvgMean, pointFromMouse, pointFromFocus, type TooltipPoint } from './chart-tooltip';
+import { useEffect, useState } from 'react';
+import { isCivilDate } from '@/lib/call-chart-data';
+import { parseHourlyHistory, type HourlyHistoryRow } from '@/lib/hourly-history';
+import ChartTooltip, { pointFromMouse, pointFromFocus, type TooltipPoint } from './chart-tooltip';
 
-const series = [
-  { key: 'atendidas', label: 'Atendidas', color: '#12b981' },
-  { key: 'total', label: 'Recebidas', color: '#2d74ca' },
-  { key: 'abandonadas', label: 'Abandonadas', color: '#f05a73' },
-] as const;
-const fmt = (value: number) => value.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+const blue = '#2d74ca';
+const fmt = (value: number | null) => value === null ? 'Não disponível' : value.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+const signed = (value: number | null, suffix = '') => value === null ? 'Não aplicável' : (value > 0 ? '+' : '') + fmt(value) + suffix;
+const dateLabel = (value: string) => value.split('-').reverse().join('/');
+const hourLabel = (hour: number) => String(hour).padStart(2, '0') + 'h';
+const titleFor = (hour: number) => hourLabel(hour) + ' – ' + hourLabel(hour + 1);
+type History = ReturnType<typeof parseHourlyHistory>;
+const left = 48, right = 900, top = 18, bottom = 263;
+const step = (right-left)/24;
+const x = (hour: number) => left + (hour+.5)*step;
+
+function details(row: HourlyHistoryRow) {
+  return [
+    {label:'Atual',value:fmt(row.atual),color:blue},
+    {label:'Média de 6 meses',value:fmt(row.historico),color:'var(--text)'},
+    {label:'Diferença',value:signed(row.diferenca)},
+    {label:'Variação',value:signed(row.variacao,'%')},
+    {label:'Dias atuais observados',value:String(row.dias_atuais)},
+    {label:'Dias históricos observados',value:String(row.dias_historicos)},
+    {label:'Meses históricos utilizados',value:String(row.meses_historicos)+' de 6'},
+  ];
+}
+
 export default function HourlyLineChart({ start, end, refreshKey }: { start: string; end: string; refreshKey: number }) {
-  const key = `${start}:${end}`;
-  const [snapshot, setSnapshot] = useState<{ key: string; rows: HourRow[] } | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [selected, setSelected] = useState<number | null>(null);
-  const [hovered, setHovered] = useState<number | null>(null);
-  const [tooltipPoint, setTooltipPoint] = useState<TooltipPoint | null>(null);
-  const [meanHovered, setMeanHovered] = useState(false);
-  useEffect(() => {
+  const key = start+':'+end;
+  const [snapshot,setSnapshot] = useState<{key:string;data:History}|null>(null);
+  const [loading,setLoading] = useState(true);
+  const [error,setError] = useState('');
+  const [selected,setSelected] = useState<number|null>(null);
+  const [hovered,setHovered] = useState<number|null>(null);
+  const [focused,setFocused] = useState<number|null>(null);
+  const [point,setPoint] = useState<TooltipPoint|null>(null);
+  useEffect(()=>{
     const controller = new AbortController();
     let active = true;
-    setLoading(true); setError(''); setSelected(null); setHovered(null); setMeanHovered(false);
-    const load = async () => {
+    setLoading(true);setError('');setSelected(null);setHovered(null);setFocused(null);setPoint(null);
+    async function load(){
       try {
-        const response = await fetch(`/api/chamadas/por-hora?start=${start}&end=${end}`, { cache: 'no-store', signal: controller.signal });
+        const response = await fetch('/api/chamadas/por-hora/historico?'+new URLSearchParams({start,end}),{cache:'no-store',signal:controller.signal});
         if (!response.ok) {
-          if (response.status === 401 || response.status === 403) {
-            if (active) setSnapshot(null);
-            throw new Error('Sessao expirada ou acesso negado.');
+          if (response.status===401 || response.status===403) {
+            if(active)setSnapshot(null);
+            throw new Error('Sessão expirada ou acesso negado.');
           }
-          throw new Error('Agregacao por hora indisponivel.');
+          throw new Error('Comparação histórica indisponível.');
         }
-        const rows = parseHourlyRows(await response.json());
-        sumCounts(rows);
-        if (active) setSnapshot({ key, rows });
-      } catch (cause) {
-        if (active && !controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Falha na consulta horaria.');
-      } finally { if (active) setLoading(false); }
-    };
+        const payload:unknown = await response.json();
+        if (!payload || typeof payload!=='object' || !('asOf' in payload) || !isCivilDate(payload.asOf))
+          throw new Error('Resposta histórica inválida.');
+        const data = parseHourlyHistory(payload,{start,end},payload.asOf);
+        if(active)setSnapshot({key,data});
+      } catch(cause) {
+        if(active&&!controller.signal.aborted)setError(cause instanceof Error?cause.message:'Falha na consulta histórica.');
+      } finally {if(active)setLoading(false);}
+    }
     void load();
-    return () => { active = false; controller.abort(); };
-  }, [start, end, key, refreshKey]);
-  const rows = snapshot?.key === key ? snapshot.rows : null;
-  const total = useMemo(() => rows ? sumCounts(rows) : null, [rows]);
-  // Mantemos a linha de média de chamadas recebidas sem controles adicionais.
-  const mean = total ? total.total / 24 : null;
-  const ceiling = Math.max(4, Math.ceil(Math.max(1, ...(rows?.map(row => row.total) ?? [])) / 4) * 4);
-  const x = (hour: number) => 48 + hour / 23 * 842;
-  const y = (count: number) => 263 - count / ceiling * 245;
-  const highlight = hovered ?? selected;
-  const activeRow = highlight === null ? null : rows?.[highlight];
-  const selectedRow = selected === null ? null : rows?.[selected];
-  return <section className="panel" style={{ padding: 20, marginBottom: 18 }}>
-    <div className="panel-head"><div><h2>Chamadas por hora</h2><p>Volume acumulado em cada faixa de 1 hora no período selecionado; horário de Brasília.</p></div></div>
-    {loading && <p role="status">Atualizando dados horários...</p>}
-    {error && <p role="alert">{error} {rows ? 'Exibindo a ultima consulta valida para o mesmo periodo.' : 'Nenhum valor foi estimado ou substituido por zero.'}</p>}
-    {rows && <>
-      <div style={{ overflowX: 'auto' }}>
-        <svg viewBox="0 0 920 315" role="group" aria-label="Chamadas recebidas, atendidas e abandonadas por hora; selecione uma hora para detalhar"
-          style={{ display: 'block', width: '100%', minWidth: 620, height: 'auto' }}
-          onMouseMoveCapture={event => {
-            if (mean === null) return;
-            const overMean = isNearSvgMean(event.currentTarget, event.clientX, event.clientY, y(mean), 48, 890);
-            setMeanHovered(overMean);
-            if (overMean) setTooltipPoint(pointFromMouse(event));
-          }}
-          onMouseLeave={() => setMeanHovered(false)}>
-          {[0, 1, 2, 3, 4].map(index => <g key={index}>
-            <line x1={48} x2={890} y1={y(ceiling * index / 4)} y2={y(ceiling * index / 4)} stroke="var(--border)" strokeDasharray="3 4" />
-            <text x={38} y={y(ceiling * index / 4) + 4} textAnchor="end" fontSize={11} fill="var(--muted)">{fmt(ceiling * index / 4)}</text>
+    return ()=>{active=false;controller.abort();};
+  },[start,end,key,refreshKey]);
+  const data = snapshot?.key===key?snapshot.data:null;
+  const rows = data?.rows ?? [];
+  const ceiling = Math.max(4,Math.ceil(Math.max(0,...rows.flatMap(row=>[row.atual??0,row.historico??0]))/4)*4);
+  const y = (value:number)=>bottom-value/ceiling*(bottom-top);
+  const highlight = hovered??focused??selected;
+  const activeRow = highlight===null?null:rows[highlight];
+  const selectedRow = selected===null?null:rows[selected];
+  const historyPath = data?.diasHistoricos ? rows.map((row,index)=>(index?'L':'M')+x(row.hora)+','+y(row.historico!)).join(' ') : '';
+  return <section className="panel" style={{padding:20,marginBottom:18,minWidth:0}}>
+    <div className="panel-head"><div><h2>Chamadas por hora</h2></div></div>
+    {loading&&<p role="status">Atualizando comparação histórica...</p>}
+    {error&&<p role="alert">{error} {data?'Exibindo a última consulta válida do mesmo período.':'Nenhum valor foi estimado.'}</p>}
+    {data&&<>
+      <div style={{overflowX:'auto',maxWidth:'100%'}}>
+        <svg viewBox="0 0 920 305" role="group" aria-label="Chamadas recebidas por hora, período atual e média histórica"
+          style={{display:'block',width:'100%',minWidth:720,height:'auto'}}>
+          {[0,1,2,3,4].map(index=><g key={index} aria-hidden="true">
+            <line x1={left} x2={right} y1={y(ceiling*index/4)} y2={y(ceiling*index/4)} stroke="var(--border)" strokeDasharray="3 4"/>
+            <text x={left-8} y={y(ceiling*index/4)+4} textAnchor="end" fontSize={11} fill="var(--muted)">{fmt(ceiling*index/4)}</text>
           </g>)}
-          {rows.filter(row => row.hora % 2 === 0 || row.hora === 23).map(row => <text key={row.hora} x={x(row.hora)} y={287} textAnchor="middle" fontSize={11} fill="var(--muted)">{row.hora}h</text>)}
-          {mean !== null && <line x1={48} x2={890} y1={y(mean)} y2={y(mean)} stroke="var(--text)" strokeWidth={1.5} strokeDasharray="7 5"><title>Média de recebidas: {fmt(mean)}</title></line>}
-          {series.map(item => <g key={item.key}>
-            <path d={rows.map((row, index) => `${index ? 'L' : 'M'}${x(row.hora)},${y(row[item.key])}`).join(' ')} fill="none" stroke={item.color} strokeWidth={2.5} />
-            {rows.map(row => <circle key={row.hora} cx={x(row.hora)} cy={y(row[item.key])} r={highlight === row.hora ? 5 : 3} fill={item.color} />)}
+          {rows.map(row=><g key={row.hora} aria-hidden="true">
+            <text x={x(row.hora)} y={286} textAnchor="middle" fontSize={11} fill="var(--muted)">{hourLabel(row.hora)}</text>
+            {row.atual!==null&&<rect data-testid="hourly-current-bar" x={x(row.hora)-step*.36} y={y(row.atual)}
+              width={step*.72} height={bottom-y(row.atual)} rx={3} fill={blue} opacity={highlight===null||highlight===row.hora?1:.72}/>}
           </g>)}
-          {highlight !== null && <line x1={x(highlight)} x2={x(highlight)} y1={18} y2={263} stroke="var(--muted)" strokeDasharray="4 4" />}
-          {rows.map(row => <rect key={row.hora} x={Math.max(36, x(row.hora) - 18)} y={18} width={36} height={250}
-            fill="transparent" role="button" tabIndex={0} aria-pressed={selected === row.hora}
-            aria-label={`${row.hora}h: ${row.total} recebidas, ${row.atendidas} atendidas, ${row.abandonadas} abandonadas`}
-            onMouseEnter={event => { setHovered(row.hora); setTooltipPoint(pointFromMouse(event)); }}
-            onMouseMove={event => setTooltipPoint(pointFromMouse(event))}
-            onMouseLeave={() => setHovered(null)}
-            onFocus={event => { setHovered(row.hora); setTooltipPoint(pointFromFocus(event)); }}
-            onBlur={() => setHovered(null)}
-            onClick={event => { setTooltipPoint(pointFromMouse(event)); setSelected(selected === row.hora ? null : row.hora); }}
-            onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelected(selected === row.hora ? null : row.hora); } }} />)}
-          {mean !== null && <rect data-testid="hourly-mean-hit-target" x={48} y={y(mean) - 7} width={842} height={14}
-            fill="transparent" role="button" tabIndex={0} aria-label={`Média de recebidas: ${fmt(mean)} chamadas por hora`}
-            style={{ cursor: 'help' }}
-            onMouseEnter={event => { setMeanHovered(true); setTooltipPoint(pointFromMouse(event)); }}
-            onMouseMove={event => setTooltipPoint(pointFromMouse(event))}
-            onMouseLeave={() => setMeanHovered(false)}
-            onFocus={event => { setMeanHovered(true); setTooltipPoint(pointFromFocus(event)); }}
-            onBlur={() => setMeanHovered(false)} />}
+          {historyPath&&<g aria-hidden="true" pointerEvents="none">
+            <path data-testid="hourly-mean-line" d={historyPath} fill="none" stroke="var(--text)" strokeWidth={2} strokeDasharray="7 5" strokeLinejoin="round"/>
+            {rows.map(row=><circle key={row.hora} data-testid="hourly-mean-marker" cx={x(row.hora)} cy={y(row.historico!)}
+              r={highlight===row.hora?5:3} fill="var(--text)"/>)}
+          </g>}
+          {highlight!==null&&<line data-testid="hourly-crosshair" x1={x(highlight)} x2={x(highlight)} y1={top} y2={bottom}
+            stroke="var(--muted)" strokeDasharray="4 4" pointerEvents="none"/>}
+          {/* Full contiguous bands cover bars, zero-height bars, markers and every segment of the historical line.
+              A single target per hour avoids competing mouse handlers and preserves keyboard/touch access. */}
+          {rows.map(row=><rect key={row.hora} data-testid="hourly-hour-target" x={left+row.hora*step} y={top-5}
+            width={step} height={bottom-top+10} fill="transparent" role="button" tabIndex={0}
+            aria-pressed={selected===row.hora}
+            aria-label={titleFor(row.hora)+': atual '+fmt(row.atual)+', média de 6 meses '+fmt(row.historico)+' chamadas por dia'}
+            style={{cursor:'pointer'}}
+            onMouseEnter={event=>{setHovered(row.hora);setPoint(pointFromMouse(event));}}
+            onMouseMove={event=>{setHovered(row.hora);setPoint(pointFromMouse(event));}}
+            onMouseLeave={()=>setHovered(null)}
+            onFocus={event=>{setFocused(row.hora);setPoint(pointFromFocus(event));}}
+            onBlur={()=>setFocused(null)}
+            onClick={event=>{setPoint(pointFromMouse(event));setSelected(old=>old===row.hora?null:row.hora);}}
+            onKeyDown={event=>{
+              if(event.key==='Enter'||event.key===' '){event.preventDefault();setPoint(pointFromFocus(event));setSelected(old=>old===row.hora?null:row.hora);}
+              if(event.key==='Escape'){setSelected(null);setHovered(null);setFocused(null);}
+            }}/>)}
         </svg>
       </div>
-      <ChartTooltip open={meanHovered ? mean !== null : Boolean(activeRow)} point={tooltipPoint}
-        title={meanHovered ? 'Média de recebidas' : activeRow ? `${activeRow.hora}h – ${activeRow.hora}h59` : ''}
-        values={meanHovered && mean !== null ? [
-          { label: 'Média por hora', value: fmt(mean) },
-        ] : activeRow ? [
-          ...series.map(item => ({ label: item.label, value: fmt(activeRow[item.key]), color: item.color })),
-          { label: 'Sem atendimento', value: fmt(activeRow.nao_atendidas) },
-          { label: 'Outras', value: fmt(activeRow.outras) },
-        ] : []}/>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18 }}>
-        {series.map(item => <span key={item.key} style={{ fontSize: 12 }}><span aria-hidden="true" style={{ display: 'inline-block', width: 9, height: 9, marginRight: 6, background: item.color }} />{item.label}</span>)}
+      <ChartTooltip open={Boolean(activeRow)} point={point} title={activeRow?titleFor(activeRow.hora):''}
+        values={activeRow?details(activeRow):[]} note="Médias em chamadas por dia observado." testId="hourly-history-tooltip"/>
+      <div style={{display:'flex',flexWrap:'wrap',justifyContent:'center',alignItems:'center',gap:18,fontSize:12}}>
+        <span><svg aria-hidden="true" width="25" height="12" style={{verticalAlign:'middle',marginRight:6}}><path d="M0 6H25" stroke="var(--text)" strokeDasharray="5 3" strokeWidth="2"/><circle cx="12.5" cy="6" r="3" fill="var(--text)"/></svg>Média de 6 meses</span>
+        <span><i aria-hidden="true" style={{display:'inline-block',width:10,height:10,borderRadius:2,marginRight:6,background:blue}}/>Período atual</span>
       </div>
-      {selectedRow && <p role="status">{fmt(selectedRow.total)} recebidas; {fmt(selectedRow.atendidas)} atendidas; {fmt(selectedRow.abandonadas)} abandonadas; {fmt(selectedRow.nao_atendidas)} sem atendimento; {fmt(selectedRow.outras)} outras.</p>}
-      <p style={{ fontSize: 12 }}>Linha tracejada: média de recebidas entre as 24 faixas = {mean === null ? '—' : fmt(mean)}. Não representa média por dia nem tempo de espera. O dia atual pode estar parcial.</p>
+      {selectedRow&&<div role="status" style={{fontSize:12,marginTop:12}}>{titleFor(selectedRow.hora)} · Atual: {fmt(selectedRow.atual)} · Histórico: {fmt(selectedRow.historico)} · Variação: {signed(selectedRow.variacao,'%')}{' '}
+        <button type="button" className="outline-button" onClick={()=>{setSelected(null);setFocused(null);setHovered(null);}}>Fechar</button></div>}
+      {!data.diasAtuais&&<p role="status">Sem registros de chamadas recebidas no período atual.</p>}
+      {!data.diasHistoricos&&<p role="status">Sem histórico disponível.</p>}
+      <p style={{fontSize:12,color:'var(--muted)',marginTop:12}}>
+        Chamadas por dia observado · Horário de Brasília · Histórico: {dateLabel(data.window.start)} a {dateLabel(data.window.end)} · {data.mesesHistoricos} de 6 meses com registros.
+        {data.diaAtualParcial?' O dia atual está parcial; as faixas ainda não transcorridas podem apresentar zero e a comparação é provisória.':''}
+        {' '}Dias sem registros não integram a média; a cobertura integral da coleta não está comprovada.
+      </p>
     </>}
   </section>;
 }

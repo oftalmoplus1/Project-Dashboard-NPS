@@ -47,6 +47,7 @@ const upstream = createServer(async (req, res) => {
     return send(200, rows, { 'Content-Range': rows.length ? '0-0/1' : '*/0' });
   }
   if (url.pathname.endsWith('dashboard_chamadas_tempos_e_filas')) return send(200, [{ taxa_abandono_fila: 12, tma_segundos: 3690, tme_segundos: 40 }]);
+  if (url.pathname.endsWith('dashboard_chamadas_hora_historico')) return send(200, Array.from({length:24},(_,hora)=>({hora,total_atual:rows.length&&hora===8?120:0,total_historico:hora===8?200:0,dias_atuais:rows.length?1:0,dias_historicos:2,meses_historicos:1})));
   if (url.pathname.endsWith('dashboard_chamadas_por_hora')) return send(200, Array.from({ length: 24 }, (_, hora) => ({ hora, total: rows.length && hora === 8 ? 120 : 0, atendidas: rows.length && hora === 8 ? 80 : 0, nao_atendidas: rows.length && hora === 8 ? 25 : 0, abandonadas: rows.length && hora === 8 ? 10 : 0, outras: rows.length && hora === 8 ? 5 : 0 })));
   return send(404, {});
 });
@@ -229,8 +230,8 @@ try {
     assert.match(await tma.innerText(), /Tempo médio de atendimento/);
     assert.match(await tme.innerText(), /Tempo médio de espera/);
   });
-  await check('one upper menu shows five dashboards after retiring ramal and loads only overview initially', async () => {
-    assert.equal(await menu.getByRole('link').count(), 5);
+  await check('one upper menu shows four dashboards after retiring daily times and ramal and loads only overview initially', async () => {
+    assert.equal(await menu.getByRole('link').count(), 4);
     assert.equal(await nav('Visão geral').getAttribute('aria-current'), 'page');
     assert.equal(await page.getByRole('heading', { name: 'Chamadas por hora', exact: true }).count(), 0);
     assert.equal(await page.getByRole('heading', { name: 'Chamadas por mês', exact: true }).count(), 0);
@@ -254,7 +255,7 @@ try {
     assert.match(result.insetShadow, /inset/, 'active tab has the bottom teal accent');
     assert.equal(result.noWrap, 'nowrap', 'dashboard links remain in one horizontally scrollable row');
     assert.equal(result.menuBorder, '1px', 'single subtle separator remains below the tabs');
-    assert.equal(result.count, 5, 'keep the five configured Call Center dashboards');
+    assert.equal(result.count, 4, 'keep the four configured Call Center dashboards');
   });
   await check('Hoje shows validated queue snapshot and protects detailed members', async () => {
     await page.getByRole('heading', { name: 'Filas — último estado disponível' }).waitFor();
@@ -326,26 +327,41 @@ try {
     await month.focus();
     assert.equal(await tooltip.getAttribute('data-open'), 'true');
   });
-  await check('hourly chart uses same tooltip on hover and keyboard', async () => {
+  await check('hourly comparison has bars, historical line and shared tooltip on bars and line', async () => {
     await nav('Por hora').click();
     await page.getByRole('heading', { name: 'Chamadas por hora', exact: true }).waitFor();
-    const chart = page.getByRole('group', { name: /Chamadas recebidas, atendidas e abandonadas por hora/ });
-    assert.equal(await page.getByLabel('Serie da media horaria').count(), 0,
-      'the mean metric dropdown must not be displayed');
-    assert.equal(await page.getByLabel('Detalhar hora').count(), 0,
-      'the hour selector must not be displayed');
-    assert.equal(await page.getByRole('option', { name: 'Selecione' }).count(), 0,
-      'the hour placeholder must not be displayed');
-    const meanTitle = chart.locator('line > title');
-    assert.match(await meanTitle.textContent(), /Média de recebidas/,
-      'the received-call average should remain in the chart');
-    const hour = chart.locator('rect[role="button"]').nth(8);
+    const chart=page.getByRole('group',{name:/Chamadas recebidas por hora, período atual/});
+    await chart.waitFor();
+    assert.equal(await chart.getByTestId('hourly-hour-target').count(),24);
+    assert.equal(await chart.getByTestId('hourly-mean-marker').count(),24);
+    assert.equal(await chart.getByTestId('hourly-current-bar').count(),24);
+    const hour=chart.getByTestId('hourly-hour-target').nth(8);
     await hour.hover();
-    const tooltip = page.getByRole('tooltip');
-    await tooltip.waitFor({ state: 'visible' });
-    assert.match(await tooltip.innerText(), /8h/);
+    const tooltip=page.getByTestId('hourly-history-tooltip');
+    await tooltip.waitFor({state:'visible'});
+    assert.match(await tooltip.innerText(),/08h/);
+    assert.match(await tooltip.innerText(),/Média de 6 meses/);
+    assert.match(await tooltip.innerText(),/Variação/);
+    const marker=chart.getByTestId('hourly-mean-marker').nth(8);
+    const box=await marker.boundingBox();
+    assert.ok(box);
+    await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
+    assert.equal(await tooltip.getAttribute('data-open'),'true');
+    assert.match(await tooltip.innerText(),/08h/);
+    const between=await chart.evaluate(svg=>{
+      const markers=svg.querySelectorAll('[data-testid="hourly-mean-marker"]');
+      const a=markers[8],b=markers[9],p=svg.createSVGPoint();
+      p.x=(Number(a.getAttribute('cx'))+Number(b.getAttribute('cx')))/2;
+      p.y=(Number(a.getAttribute('cy'))+Number(b.getAttribute('cy')))/2;
+      const screen=p.matrixTransform(svg.getScreenCTM());
+      return {x:screen.x,y:screen.y};
+    });
+    await page.mouse.move(between.x,between.y);
+    assert.equal(await tooltip.getAttribute('data-open'),'true');
     await hour.focus();
-    assert.equal(await tooltip.getAttribute('data-open'), 'true');
+    assert.equal(await tooltip.getAttribute('data-open'),'true');
+    assert.ok(await chart.getByTestId('hourly-crosshair').isVisible());
+    await page.screenshot({path:'artifacts/call-center-design/hourly-history.png',fullPage:true});
   });
   await check('period filters and overview remain functional after link navigation', async () => {
     await nav('Visão geral').click();
@@ -497,10 +513,10 @@ try {
     await page.setViewportSize({ width: 1440, height: 1100 });
     await page.unroute('**/api/chamadas?*');
   });
-  await check('daily times chart omits the requested explanatory paragraph', async () => {
-    await nav('TMA e TME diário').click();
-    assert.equal(await page.getByText(/Valores em segundos no eixo vertical; detalhes em mm:ss/).count(), 0);
-    assert.equal(await page.getByText(/TET legado não é TME de fila\. Dias sem registros/).count(), 0);
+  await check('retired daily times view is absent and old URL falls back', async () => {
+    assert.equal(await nav('TMA e TME diário').count(),0);
+    await page.goto(origin+'/chamadas?painel=tempos-diarios');
+    assert.equal(await nav('Visão geral').getAttribute('aria-current'),'page');
   });
   await check('Por ramal has no navigation or API after retirement', async () => {
     assert.equal(await menu.getByRole('link', { name: 'Por ramal' }).count(), 0);

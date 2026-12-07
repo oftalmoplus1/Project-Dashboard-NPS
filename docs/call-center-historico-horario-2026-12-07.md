@@ -23,3 +23,9 @@ Testes unitários de registro e rotas legadas, smoke administrativo com vínculo
 - Segurança: role admin atual em auth.users e verificação na API; wrapper invoker, definer privado, search_path vazio, sem service_role, sem novas permissões de tabela. Conferir schema privado não exposto e grants antes da instalação. Nenhum dado bruto é devolvido.
 - Homologação: verificar tipo de init_time, unicidade de id, cobertura diária, conciliar totais com RPC antiga para dias fechados, verificar 24 linhas e contagens por mês, testar admin/gestor/anon e latência. Executar testes sintéticos via CI; não equivalem a testar SQL real.
 - Próximo incremento: integrar a API ao SVG existente, exibir dias observados/meses disponíveis e aviso de parcialidade, manter interação sobre toda a faixa e a linha histórica. Não substituir erros por zeros.
+
+## Incremento 3 — interface
+- O usuário informou que executou o script SQL; instalação e cobertura ainda não foram verificadas independentemente.
+- Apenas a aba Por hora passa a consumir a nova API. Reutiliza o SVG, cor institucional de recebidas e ChartTooltip; linha tracejada usa var(--text), com marcadores circulares. 24 alvos contíguos por hora cobrem também toda a linha, inclusive entre marcadores. Foco, clique e Escape permitem interação sem depender do mouse. Sem controles de série adicionais.
+- A legenda e o tooltip distinguem atual, histórico, diferença, variação, dias e meses observados. O dia atual parcial é explicitado: horas futuras podem retornar zero observado; não há inferência de completude. Erros não viram zeros; somente o último snapshot do mesmo filtro pode ser mantido em falha transitória, nunca após 401/403.
+- Atualizados smoke HTTP e navegador, inclusive a navegação retirada no primeiro incremento. Pendente: CI, revisão do comportamento em ambos os temas e teste de dados reais no ambiente autorizado.

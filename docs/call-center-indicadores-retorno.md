@@ -5,8 +5,7 @@
 - Ligações sem retorno e taxa de recuperação: sem valor até confirmar as regras e a cobertura de dados. Nenhum valor da imagem é dado de produção. Comparações mensais/anuais indisponíveis até definir recortes comparáveis e validar cobertura; não misturar snapshot atual com CDR histórico.
   
 ## Decisões pendentes
-- Definir população: chamadas recebidas ABANDON (proposta inicial, confirmar se NO ANSWER também entra).
-- Definir retorno: ligação externa efetuada para o mesmo número após o abandono, atendida ou apenas tentada; confirmar janela (ex.: 24 horas) e se retorno recebido espontaneamente conta.
+- Regra aprovada pelo responsável em 07/12/2026: chamada recebida ABANDON é recuperada somente por ligação externa efetuada para o mesmo número, ANSWERED, após o abandono e em até 24 horas. NO ANSWER, tentativas sem atendimento e nova ligação recebida espontaneamente não contam como retorno.
 - Definir unidade de recuperação: chamada abandonada ou episódio por número; evitar que um retorno conte indevidamente várias vezes; decidir como lidar com abandonos repetidos, telefones ausentes, normalização, chamadas simultâneas e retornos após o fim do filtro.
 - Definir comparação mensal/anual: recortes equivalentes e mesma fonte, sem misturar universos. Contagem: variação percentual se base positiva. Taxas: diferença em pontos percentuais. Ausência de dados não é zero.
 - Verificar esquema de relatorio_chamadas (src/dst, id, init_time, call_direction, disposition, cobertura e semântica). Não enviar telefones ao navegador. Apenas agregados via RPC com autorização admin, revisar SQL e testar com dados sintéticos antes de qualquer mudança no banco.
@@ -15,3 +14,8 @@
 - Taxa de atendimento concilia com o resumo em ambos os modos.
 - Sem dados de retorno comprovados, não mostrar zero ou percentual inventado.
 - Testes de janela, duplicidade, cobertura, comparação e RBAC necessários antes de considerar os indicadores de retorno funcionais. Rascunho não deve ser integrado até a conclusão dessas regras.
+
+## Próximo passo: diagnóstico somente leitura
+- Verificar colunas e tipos de `relatorio_chamadas`, distribuição agregada de direções/status e cobertura de src/dst, sem extrair telefones. Confirmar se horário de início permite medir a janela após o abandono ou se existe horário de encerramento adequado.
+- Recomendação a validar: um retorno confirmado recupera apenas o abandono elegível mais antigo ainda não recuperado do mesmo telefone (FIFO); chamadas recentes cuja janela de 24h ainda não terminou são pendentes, não vencidas. Comparações de recuperação consideram apenas coortes com janela encerrada, com a mesma origem e recortes equivalentes.
+- Não instalar SQL nem preencher os cards com estimativas antes de confirmar a granularidade e a identificação de chamadas externas.

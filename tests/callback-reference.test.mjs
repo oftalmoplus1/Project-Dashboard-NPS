@@ -77,3 +77,37 @@ test('unknown identity and empty mature population do not fabricate rate',()=>{
 test('duplicated event IDs rejected',()=>{
  assert.throws(()=>classify([abandon('a',1),callback('a',2)],range()),/duplicate/);
 });
+
+
+// Format hypotheses for source validation only, not production configuration.
+// National shape is deliberately conservative. No last-digit or inferred DDD matching.
+function normalizeCandidate(raw,{localDdd=null,allowTrunkZero=false,allowInternational0055=false}={}){
+ if(typeof raw!=='string'||!raw.trim()||!/^[0-9(). -]+$/.test(raw.trim()))return null;
+ let digits=raw.replace(/[^0-9]/g,'');
+ if(allowInternational0055&&/^0055[1-9][1-9][0-9]{8,9}$/.test(digits))digits=digits.slice(4);
+ else if(allowTrunkZero&&/^0[1-9][1-9][0-9]{8,9}$/.test(digits))digits=digits.slice(1);
+ else if(/^[0-9]{8,9}$/.test(digits)&&typeof localDdd==='string'&&/^[1-9][1-9]$/.test(localDdd))digits=localDdd+digits;
+ return /^[1-9][1-9](?:[2-5][0-9]{7}|9[0-9]{8})$/.test(digits)?digits:null;
+}
+test('normalization preserves full national number and punctuation',()=>{
+ assert.equal(normalizeCandidate('(27) 99999-0000'),'27999990000');
+ assert.equal(normalizeCandidate('27 3333-0000'),'2733330000');
+});
+test('local DDD is never inferred by default',()=>{
+ assert.equal(normalizeCandidate('99999-0000'),null);
+ assert.equal(normalizeCandidate('3333-0000'),null);
+ assert.equal(normalizeCandidate('99999-0000',{localDdd:'27'}),'27999990000');
+});
+test('prefix removal requires explicit policy and supported shape',()=>{
+ assert.equal(normalizeCandidate('00552733330000'),null);
+ assert.equal(normalizeCandidate('00552733330000',{allowInternational0055:true}),'2733330000');
+ assert.equal(normalizeCandidate('027999990000'),null);
+ assert.equal(normalizeCandidate('027999990000',{allowTrunkZero:true}),'27999990000');
+});
+test('extensions, arbitrary prefix and invalid inputs remain unknown',()=>{
+ const policy={localDdd:'27',allowTrunkZero:true,allowInternational0055:true};
+ for(const raw of [null,'','123','99999','+55999990000','0279999900000','abc999990000','00000000000'])assert.equal(normalizeCandidate(raw,policy),null);
+});
+test('same subscriber suffix in different DDDs remains distinct',()=>{
+ assert.notEqual(normalizeCandidate('27999990000'),normalizeCandidate('28999990000'));
+});

@@ -258,8 +258,28 @@ try {
     assert.equal(result.count, 4, 'keep the four configured Call Center dashboards');
   });
   await check('Hoje shows validated queue snapshot and protects detailed members', async () => {
-    await page.getByRole('heading', { name: 'Filas — último estado disponível' }).waitFor();
-    await page.getByRole('rowheader', { name: 'FILA-TESTE' }).waitFor();
+    const queuePanel=page.getByRole('region',{name:'Estado atual das filas'});
+    await queuePanel.getByRole('heading',{name:'Performance por fila'}).waitFor();
+    const chartToggle=queuePanel.getByRole('button',{name:'Gráfico',exact:true});
+    const tableToggle=queuePanel.getByRole('button',{name:'Tabela',exact:true});
+    assert.equal(await chartToggle.getAttribute('aria-pressed'),'true');
+    const bar=queuePanel.getByTestId('queue-performance-bar').first();
+    await bar.waitFor();
+    assert.match(await bar.getAttribute('aria-label'),/120 recebidas/);
+    assert.equal(await queuePanel.getByRole('table').count(),0);
+    await bar.hover();
+    const queueTooltip=page.getByTestId('queue-performance-tooltip');
+    await queueTooltip.waitFor({state:'visible'});
+    assert.match(await queueTooltip.innerText(),/Atendidas/);
+    assert.match(await queueTooltip.innerText(),/Em espera/);
+    await tableToggle.click();
+    assert.equal(await tableToggle.getAttribute('aria-pressed'),'true');
+    await queuePanel.getByRole('rowheader',{name:'FILA-TESTE'}).waitFor();
+    assert.equal(await queuePanel.getByTestId('queue-performance-bar').count(),0);
+    assert.equal(await queuePanel.getByRole('cell',{name:'120',exact:true}).count(),1);
+    await chartToggle.click();
+    await bar.waitFor();
+    assert.equal(await chartToggle.getAttribute('aria-pressed'),'true');
     assert.equal(await nav('Por ramal').count(), 0);
     assert.equal(await page.getByRole('region', { name: 'Evolução das chamadas recebidas' }).count(), 0);
     assert.match(await totals.innerText(), /listar_filas/);
@@ -303,7 +323,7 @@ try {
       'selected bar details remain available after tooltip closes');
   });
   await page.getByRole('button', { name: 'Hoje', exact: true }).click();
-  await page.getByRole('heading', { name: 'Filas — último estado disponível' }).waitFor();
+  await page.getByRole('heading', { name: 'Performance por fila' }).waitFor();
   await check('Tab and Enter navigate the unified dashboard links', async () => {
     await nav('Visão geral').focus();
     await page.keyboard.press('Tab');

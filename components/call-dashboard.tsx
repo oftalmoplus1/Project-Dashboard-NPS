@@ -6,6 +6,7 @@ import CallPeriodCharts from './call-period-charts';
 import HourlyLineChart from './hourly-line-chart';
 import ChartTooltip, { pointFromMouse, pointFromFocus, type TooltipPoint } from './chart-tooltip';
 import CallCenterSummary from './call-center-summary';
+import QueuePerformance from './queue-performance';
 import AnnualCallComparison from './annual-call-comparison';
 import { CALL_CENTER_TABS, type CallCenterTab } from '@/lib/call-center-design';
 import { resolvePeriod, type Period } from '@/lib/call-dashboard';
@@ -207,28 +208,7 @@ export default function CallDashboard({ activeTab: tab }: { activeTab: CallCente
           partial={!!now && rangeEnd === localToday(now)}
           times={shownTimes}
           timeStatus={shownSummary ? timeStatus : ((queueMode ? queueError : error) || resolved?.error) ? 'unavailable' : 'loading'} />
-        {queueMode && queueData && <section className={`panel ${styles.chart}`} aria-label="Estado atual das filas">
-          <div className="panel-head"><div>
-            <h2>Filas — último estado disponível</h2>
-            <p>Última coleta: {new Intl.DateTimeFormat('pt-BR', {
-              timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short',
-            }).format(queueData.sourceUpdatedAt)} (Brasília). Não representa histórico horário.</p>
-          </div></div>
-          <div className={styles.plotScroll}>
-            <table style={{ width: '100%', minWidth: 530, borderCollapse: 'collapse', fontSize: 12 }}>
-              <thead><tr>
-                {['Fila', 'Recebidas', 'Atendidas', 'Abandonadas', 'Em espera'].map(column =>
-                  <th key={column} scope="col" style={{ textAlign: column === 'Fila' ? 'left' : 'right', padding: '10px 8px', borderBottom: '1px solid var(--border)' }}>{column}</th>)}
-              </tr></thead>
-              <tbody>{queueData.rows.map(queue => <tr key={queue.id}>
-                <th scope="row" style={{ textAlign: 'left', padding: '10px 8px', borderBottom: '1px solid var(--border)' }}>{queue.name}</th>
-                {[queue.received, queue.answered, queue.abandoned, queue.waiting].map((value, index) =>
-                  <td key={index} style={{ textAlign: 'right', padding: '10px 8px', borderBottom: '1px solid var(--border)', fontVariantNumeric: 'tabular-nums' }}>{number(value)}</td>)}
-              </tr>)}</tbody>
-            </table>
-          </div>
-          <p className={styles.hint}>Fonte listar_filas, último lote identificado pelo n8n. TMA/TME são médias simples dos valores informados pelas filas atendidas nesta coleta; não representam a média ponderada por chamadas. A hora da consulta não comprova uma atualização da coleta.</p>
-        </section>}
+        {queueMode && queueData && <QueuePerformance rows={queueData.rows} sourceUpdatedAt={queueData.sourceUpdatedAt} />}
         {!queueMode && data && <section className={`panel ${styles.chart}`} aria-label="Evolução das chamadas recebidas">
           <div className="panel-head"><div><h2>Evolução das chamadas recebidas</h2><p>{rangeStart === rangeEnd ? 'Dia completo, de 0h a 24h, em intervalos de duas horas.' : data.range.granularity === 'month' ? 'Totais por mês no período.' : 'Totais por dia no período.'}</p></div></div>
           <div className={styles.legend}>{categories.map(category => <span key={category.key}><i aria-hidden="true" style={{ background: category.color }} />{category.label}</span>)}</div>

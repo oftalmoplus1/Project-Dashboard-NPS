@@ -257,6 +257,15 @@ try {
     assert.equal(result.menuBorder, '1px', 'single subtle separator remains below the tabs');
     assert.equal(result.count, 4, 'keep the four configured Call Center dashboards');
   });
+  await check('overview KPI cards use validated answer rate and never fabricate return metrics',async()=>{
+    const attendance=page.getByRole('region',{name:'Taxa de atendimento',exact:true});
+    await attendance.getByText('66,7%',{exact:true}).waitFor();
+    for(const label of ['Ligações sem retorno','Taxa de recuperação']){
+      const card=page.getByRole('region',{name:label,exact:true});
+      await card.getByText('—',{exact:true}).waitFor();
+      assert.match(await card.innerText(),/Aguardando validação dos retornos/);
+    }
+  });
   await check('Hoje shows validated queue snapshot and protects detailed members', async () => {
     const queuePanel=page.getByRole('region',{name:'Estado atual das filas'});
     await queuePanel.getByRole('heading',{name:'Performance por fila'}).waitFor();

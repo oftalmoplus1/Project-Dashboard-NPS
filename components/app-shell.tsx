@@ -44,7 +44,8 @@ export default function AppShell({section,callView='overview',role,topic}:{secti
    const sync=()=>{
      const active=document.fullscreenElement===presentationRef.current;
      setPresenting(active);
-     if(!active){
+     if(active)showExit();
+     else{
        setExitVisible(false);
        if(hideExitTimer.current)clearTimeout(hideExitTimer.current);
        hideExitTimer.current=null;
@@ -55,7 +56,7 @@ export default function AppShell({section,callView='overview',role,topic}:{secti
      document.removeEventListener('fullscreenchange',sync);
      if(hideExitTimer.current)clearTimeout(hideExitTimer.current);
    };
- },[]);
+ },[showExit]);
  const enterPresentation=async()=>{
    setPresentationError('');
    try{

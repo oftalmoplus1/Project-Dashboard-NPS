@@ -332,7 +332,7 @@ try {
       'selected bar details remain available after tooltip closes');
   });
   await page.getByRole('button', { name: 'Hoje', exact: true }).click();
-  await page.getByRole('heading', { name: 'Filas — último estado disponível' }).waitFor();
+  await page.getByRole('heading', { name: 'Performance por fila' }).waitFor();
   await check('Tab and Enter navigate the unified dashboard links', async () => {
     await nav('Visão geral').focus();
     await page.keyboard.press('Tab');

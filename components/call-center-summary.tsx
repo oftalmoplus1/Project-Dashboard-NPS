@@ -1,4 +1,4 @@
-import { Clock3, Headphones, Phone, PhoneOff } from 'lucide-react';
+import { Activity, Clock3, Headphones, Phone, PhoneOff } from 'lucide-react';
 import { formatCallDuration } from '@/lib/call-center-design';
 import styles from './call-center.module.css';
 
@@ -49,6 +49,12 @@ export default function CallCenterSummary({ summary, loading, partial, times, ti
         <div className={styles.cardHeader}><h3>Taxa de abandono</h3><PhoneOff size={19} aria-hidden="true" /></div>
         <p className={valueClass}>{percent(summary?.abandonRate)}</p>
         <p className={styles.hint}>Saiu da fila sem ser atendida</p>
+      </section>
+      <section className={`${styles.card} ${styles.answered}`} aria-label="Taxa de atendimento">
+        <div className={styles.cardHeader}><h3>Taxa de atendimento</h3><Activity size={19} aria-hidden="true" /></div>
+        <p className={valueClass}>{summary?.answerRate == null ? '—' : summary.answerRate.toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%'}</p>
+        <p className={styles.hint}>Atendidas / recebidas</p>
+        <p className={styles.hint}>Comparação mensal e anual indisponível.</p>
       </section>
     </div>
   </div>;

@@ -21,3 +21,9 @@
 - Não instalar SQL nem preencher os cards com estimativas antes de confirmar a granularidade e a identificação de chamadas externas.
 
 Diagnóstico versionado: `docs/sql/diagnostico_recuperacao_chamadas.sql`. Executar no SQL Editor da instância self-hosted e exportar o resultado agregado (seis linhas). Não usar o projeto cloud de outro aplicativo. O relatório não demonstra por si só que src/dst identificam telefones externos, que o timestamp representa o abandono ou que todos os dias foram coletados integralmente. A normalização e o pareamento definitivo dependem desses resultados. Não há DDL, alteração de grants ou exposição de telefones.
+
+## Resultado do primeiro diagnóstico (07/11–06/12/2026)
+- 9.322 recebidas, 6.267 atendidas, 1.770 ABANDON, 1.285 NO ANSWER; 39 efetuadas ANSWERED e 97 NO ANSWER; 30 dias com registros, sem IDs duplicados ou telefones ausentes na amostra. Isso não comprova completude da coleta.
+- Origem dos abandonos: 93 com 10 dígitos, 1.671 com 11, 6 com 14. Destino das efetuadas atendidas: 3 com 8, 26 com 9, 4 com 11, 6 com 12. Não inferir DDD por sufixo, nem presumir que 39 retornos sejam recuperações. É necessário confirmar convenções de discagem e cobertura da fonte.
+- Colunas final_time (timestamptz), dr_returned_attemps (smallint) e has_intelligence (boolean) identificadas. A janela deve partir do fim do abandono, não início, quando final_time válido. Campo de tentativas não comprova atendimento. Verificar semântica com provedor e origem n8n.
+- Diagnóstico complementar `docs/sql/diagnostico_recuperacao_formatos_tempos.sql` agrega formatos, consistência temporal e tentativas nativas sem expor telefones. Não executado no banco real. Não implementar normalização por suposição.

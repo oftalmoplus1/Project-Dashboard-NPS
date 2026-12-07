@@ -287,3 +287,5 @@
   .queueBarFill { height:24px; }
   .queueViewSwitch button { min-height:42px; }
 }
+
+.kpiComparison { margin:5px 0 0;color:var(--cc-muted);font-size:11px;line-height:1.5; }

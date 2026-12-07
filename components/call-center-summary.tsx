@@ -1,4 +1,4 @@
-import { Activity, Clock3, Headphones, Phone, PhoneOff } from 'lucide-react';
+import { Activity, Clock3, Headphones, Phone, PhoneMissed, PhoneOff, RotateCcw } from 'lucide-react';
 import { formatCallDuration } from '@/lib/call-center-design';
 import styles from './call-center.module.css';
 
@@ -55,6 +55,19 @@ export default function CallCenterSummary({ summary, loading, partial, times, ti
         <p className={valueClass}>{summary?.answerRate == null ? '—' : summary.answerRate.toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%'}</p>
         <p className={styles.hint}>Atendidas / recebidas</p>
         <p className={styles.hint}>Comparação mensal e anual indisponível.</p>
+      </section>
+      <section className={styles.card} aria-label="Ligações sem retorno">
+        <div className={styles.cardHeader}><h3>Ligações sem retorno</h3><PhoneMissed size={19} aria-hidden="true" /></div>
+        <p className={styles.value}>—</p>
+        <p className={styles.hint}>Aguardando validação dos retornos.</p>
+        <p className={styles.kpiComparison}>Comparação mensal e anual indisponível.</p>
+      </section>
+      <section className={styles.card} aria-label="Taxa de recuperação">
+        <div className={styles.cardHeader}><h3>Taxa de recuperação</h3><RotateCcw size={19} aria-hidden="true" /></div>
+        <p className={styles.value}>—</p>
+        <p className={styles.hint}>Abandonadas que receberam retorno.</p>
+        <p className={styles.kpiComparison}>Aguardando validação dos retornos.</p>
+        <p className={styles.kpiComparison}>Comparação mensal e anual indisponível.</p>
       </section>
     </div>
   </div>;

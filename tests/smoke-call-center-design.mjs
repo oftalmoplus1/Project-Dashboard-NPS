@@ -359,8 +359,22 @@ try {
     await page.mouse.move(between.x,between.y);
     assert.equal(await tooltip.getAttribute('data-open'),'true');
     await hour.focus();
-    assert.equal(await tooltip.getAttribute('data-open'),'true');
-    assert.ok(await chart.getByTestId('hourly-crosshair').isVisible());
+    // A vertical SVG line has zero geometric width: Playwright isVisible()
+    // may report false even when the stroke is painted. Check geometry and style.
+    await page.waitForFunction(() => {
+      const line=document.querySelector('[data-testid="hourly-crosshair"]');
+      const marker=document.querySelectorAll('[data-testid="hourly-mean-marker"]')[8];
+      const tooltip=document.querySelector('[data-testid="hourly-history-tooltip"]');
+      if(!line||!marker||!tooltip)return false;
+      const style=getComputedStyle(line);
+      return tooltip.getAttribute('data-open')==='true' &&
+        tooltip.querySelector('strong')?.textContent.includes('08h') &&
+        Number(line.getAttribute('x1'))===Number(marker.getAttribute('cx')) &&
+        line.getAttribute('x1')===line.getAttribute('x2') &&
+        Number(line.getAttribute('y2'))>Number(line.getAttribute('y1')) &&
+        style.stroke!=='none' && parseFloat(style.strokeWidth)>0 &&
+        style.visibility==='visible' && style.display!=='none';
+    });
     await page.screenshot({path:'artifacts/call-center-design/hourly-history.png',fullPage:true});
   });
   await check('period filters and overview remain functional after link navigation', async () => {

@@ -105,7 +105,7 @@ export default function HourlyLineChart({ start, end, refreshKey }: { start: str
             onMouseEnter={event=>{setHovered(row.hora);setPoint(pointFromMouse(event));}}
             onMouseMove={event=>{setHovered(row.hora);setPoint(pointFromMouse(event));}}
             onMouseLeave={()=>setHovered(null)}
-            onFocus={event=>{setFocused(row.hora);setPoint(pointFromFocus(event));}}
+            onFocus={event=>{setHovered(null);setFocused(row.hora);setPoint(pointFromFocus(event));}}
             onBlur={()=>setFocused(null)}
             onClick={event=>{setPoint(pointFromMouse(event));setSelected(old=>old===row.hora?null:row.hora);}}
             onKeyDown={event=>{

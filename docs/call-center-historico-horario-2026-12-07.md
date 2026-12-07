@@ -29,3 +29,8 @@ Testes unitários de registro e rotas legadas, smoke administrativo com vínculo
 - Apenas a aba Por hora passa a consumir a nova API. Reutiliza o SVG, cor institucional de recebidas e ChartTooltip; linha tracejada usa var(--text), com marcadores circulares. 24 alvos contíguos por hora cobrem também toda a linha, inclusive entre marcadores. Foco, clique e Escape permitem interação sem depender do mouse. Sem controles de série adicionais.
 - A legenda e o tooltip distinguem atual, histórico, diferença, variação, dias e meses observados. O dia atual parcial é explicitado: horas futuras podem retornar zero observado; não há inferência de completude. Erros não viram zeros; somente o último snapshot do mesmo filtro pode ser mantido em falha transitória, nunca após 401/403.
 - Atualizados smoke HTTP e navegador, inclusive a navegação retirada no primeiro incremento. Pendente: CI, revisão do comportamento em ambos os temas e teste de dados reais no ambiente autorizado.
+
+## Incremento 4 — revisão de CI
+- Execução do commit b0b135b: testes unitários, lint, typecheck, build, smoke HTTP e administrativo e editor visual aprovados. Smoke de navegador do Call Center falhou na asserção isVisible() sobre a linha vertical SVG (largura geométrica zero), após passar as asserções de tooltip na barra, marcador e trecho da linha.
+- Corrigir teste para exigir geometria, stroke e posicionamento da faixa selecionada, sem remover a verificação. Foco por teclado limpa hover anterior para que a faixa focalizada tenha precedência.
+- Nova execução obrigatória antes de merge. O job SQL de rascunhos não valida a nova RPC histórica; homologação no self-hosted continua pendente.

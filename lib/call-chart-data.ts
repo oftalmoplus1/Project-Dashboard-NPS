@@ -136,3 +136,36 @@ export function monthlyData(rows: readonly AggregateRow[], year: number, asOf: s
   };
   return { buckets, averages, meanMonthCount: included.length };
 }
+
+
+/** Strict calendar shifts: only closed, disjoint, equal-duration historical ranges. */
+export function attendanceComparisonRanges(range: DateRange, today: string): { month: DateRange | null; year: DateRange | null } {
+  const none = { month: null, year: null };
+  try { validateRange(range); } catch { return none; }
+  if (!isCivilDate(today) || range.end >= today) return none;
+  const shift = (value: string, months: number) => {
+    const year = Number(value.slice(0, 4)), month = Number(value.slice(5, 7));
+    const offset = year * 12 + month - 1 - months;
+    const target = String(Math.floor(offset / 12)).padStart(4, '0') + '-' + String(offset % 12 + 1).padStart(2, '0') + value.slice(7);
+    return isCivilDate(target) ? target : null;
+  };
+  const previous = (months: number): DateRange | null => {
+    const start = shift(range.start, months), end = shift(range.end, months);
+    if (!start || !end || end >= range.start || start > end ||
+        Date.parse(end) - Date.parse(start) !== Date.parse(range.end) - Date.parse(range.start)) return null;
+    return { start, end };
+  };
+  return { month: previous(1), year: previous(12) };
+}
+
+/** Observed CDR rate only; every civil day must contain recorded calls.
+ * This is a conservative availability check, NOT certification of ingestion completeness.
+ */
+export function observedAttendanceRate(rows: readonly AggregateRow[], range: DateRange): number | null {
+  const parsed = parseAggregateRows({ rows }, range);
+  const observedDays = new Set(parsed.filter(row => row.total > 0).map(row => row.periodo_inicio.slice(0, 10)));
+  const expectedDays = (Date.parse(range.end) - Date.parse(range.start)) / 86400000 + 1;
+  if (observedDays.size !== expectedDays) return null;
+  const counts = sumCounts(parsed);
+  return counts.total ? counts.atendidas / counts.total * 100 : null;
+}

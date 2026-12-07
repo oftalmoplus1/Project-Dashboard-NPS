@@ -127,3 +127,23 @@ test('reader has bounded page count', async () => {
   }));
   assert.equal(calls, 50);
 });
+
+
+test('attendance comparisons use disjoint equal civil date ranges',()=>{
+ assert.deepEqual(lib.attendanceComparisonRanges({start:'2026-12-01',end:'2026-12-06'},'2026-12-07'),{
+  month:{start:'2026-11-01',end:'2026-11-06'},year:{start:'2025-12-01',end:'2025-12-06'}});
+ assert.deepEqual(lib.attendanceComparisonRanges({start:'2026-12-01',end:'2026-12-07'},'2026-12-07'),{month:null,year:null});
+ assert.deepEqual(lib.attendanceComparisonRanges({start:'2026-01-31',end:'2026-01-31'},'2026-12-07').month,{start:'2025-12-31',end:'2025-12-31'});
+});
+test('strict calendar comparison excludes nonexistent dates, overlap and unequal length',()=>{
+ assert.equal(lib.attendanceComparisonRanges({start:'2026-03-31',end:'2026-03-31'},'2026-12-07').month,null);
+ assert.equal(lib.attendanceComparisonRanges({start:'2026-01-01',end:'2026-03-01'},'2026-12-07').month,null);
+ assert.equal(lib.attendanceComparisonRanges({start:'2026-03-01',end:'2026-04-01'},'2026-12-07').month,null);
+ assert.equal(lib.attendanceComparisonRanges({start:'2024-02-29',end:'2024-02-29'},'2026-12-07').year,null);
+});
+test('attendance rate refuses gaps and zero denominator and weights totals',()=>{
+ const dates={start:'2026-01-02',end:'2026-01-03'};
+ assert.equal(lib.observedAttendanceRate([row()],dates),null);
+ assert.equal(lib.observedAttendanceRate([],dates),null);
+ assert.equal(lib.observedAttendanceRate([row(),row('2026-01-03','00',{total:10,atendidas:10,nao_atendidas:0,abandonadas:0,outras:0})],dates),90/130*100);
+});

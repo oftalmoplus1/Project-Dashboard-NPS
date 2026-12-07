@@ -109,12 +109,13 @@ try {
   await delay(100);
  }
  assert.ok(ready,'Next is listening');
- await check('admin inventory includes all 5 real views and unattached ones',async()=>{
+ await check('admin inventory includes all 4 active views, hiding retired stored links',async()=>{
   const response=await request('/api/catalogo/dashboards','admin-catalog-session');
   assert.equal(response.status,200);
   assert.equal(response.headers.get('cache-control'),'private, no-store');
   const data=await response.json();
-  assert.equal(data.rows.length,5);
+  assert.equal(data.rows.length,4);
+  assert.equal(data.rows.some(row=>row.codigo==='tma-tme-diario'),false);
   const linked=data.rows.find(row=>row.codigo==='visao-geral-chamadas');
   assert.equal(linked.topicos.length,2);
   assert.equal(linked.estado,'publicado');
@@ -128,6 +129,12 @@ try {
    const response=await request('/api/catalogo/dashboards',token);
    assert.equal(response.status,token?403:401);
   }
+ });
+ await check('retired view cannot be linked again through the app',async()=>{
+  const before=associations;
+  const response=await request('/api/catalogo/topicos/relatorios/dashboards','admin-catalog-session','POST',{codigo:'tma-tme-diario'},{Origin:publicOrigin});
+  assert.equal(response.status,400);
+  assert.equal(associations,before);
  });
  await check('public APP_ORIGIN can associate a dashboard behind reverse proxy',async()=>{
   const response=await request('/api/catalogo/topicos/relatorios/dashboards',
@@ -254,9 +261,10 @@ try {
   const relatorios=await request('/api/catalogo/topicos/relatorios/dashboards','admin-catalog-session');
   assert.equal((await relatorios.json()).rows.some(row=>row.codigo==='tma-tme-diario'),false);
   const financeiro=await request('/api/catalogo/topicos/financeiro/dashboards','admin-catalog-session');
-  assert.equal((await financeiro.json()).rows.some(row=>row.codigo==='tma-tme-diario'),true);
+  assert.equal((await financeiro.json()).rows.some(row=>row.codigo==='tma-tme-diario'),false);
+  assert.equal(registryRows.some(row=>row.codigo==='tma-tme-diario'),true);
   const inventory=await request('/api/catalogo/dashboards','admin-catalog-session');
-  assert.equal((await inventory.json()).rows.some(row=>row.codigo==='tma-tme-diario'),true);
+  assert.equal((await inventory.json()).rows.some(row=>row.codigo==='tma-tme-diario'),false);
  });
  await check('manager cannot access administration even by direct page URL',async()=>{
   assert.equal((await request('/topicos','manager-catalog-session')).status,404);

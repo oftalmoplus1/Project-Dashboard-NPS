@@ -6,7 +6,7 @@ export const CALL_CENTER_TABS = [
   { id: 'annual', label: 'Comparativo anual', pending: false },
 ] as const;
 export type CallCenterTab = typeof CALL_CENTER_TABS[number]['id'];
-export type CallCenterView = CallCenterTab | 'tempos-diarios';
+export type CallCenterView = CallCenterTab;
 
 // Navigation is shared by the page shell and the server route parser.
 export const CALL_CENTER_NAV_ITEMS: ReadonlyArray<{ id: CallCenterView; label: string; href: string }> = [
@@ -15,7 +15,6 @@ export const CALL_CENTER_NAV_ITEMS: ReadonlyArray<{ id: CallCenterView; label: s
     label: item.label,
     href: item.id === 'overview' ? '/chamadas' : `/chamadas?painel=${item.id}`,
   })),
-  { id: 'tempos-diarios', label: 'TMA e TME diário', href: '/chamadas?painel=tempos-diarios' },
 ];
 
 export function resolveCallCenterView(value: string | string[] | undefined): CallCenterView {

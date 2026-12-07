@@ -143,7 +143,7 @@ export default function ManageDashboards({ query, setQuery }: Props) {
       {filtered.length === 0 && <div className="no-results">Nenhum dashboard corresponde aos filtros informados.</div>}
      </div>}
   </section>
-  <p className={styles.note}>A tabela acima preserva as cinco visualizações implementadas do Call Center.
+  <p className={styles.note}>A tabela acima preserva as quatro visualizações implementadas do Call Center.
    Cadastros personalizados são apresentados separadamente até a conclusão do editor visual e da publicação segura.</p>
   <ManageDashboardDrafts/>
  </>;

@@ -51,8 +51,8 @@ test('native keys and invalid indexes are not intercepted', () => {
   assert.equal(lib.nextCallTabIndex(4, 'End'), null);
 });
 
-test('all five implemented Call Center views are registered in the admin catalog', () => {
- const expected = ['overview', 'month', 'hour', 'annual', 'tempos-diarios'];
+test('all four implemented Call Center views are registered in the admin catalog', () => {
+ const expected = ['overview', 'month', 'hour', 'annual'];
  assert.deepEqual(registry.existingDashboards.map(item => item.callView), expected);
  assert.equal(new Set(registry.existingDashboards.map(item => item.codigo)).size, expected.length);
  assert.equal(registry.existingDashboards.some(item => item.codigo.includes('ramal')), false);
@@ -60,4 +60,16 @@ test('all five implemented Call Center views are registered in the admin catalog
   assert.equal(registry.isExistingDashboardCode(entry.codigo), true);
   assert.equal(lib.CALL_CENTER_NAV_ITEMS.some(item => item.id === entry.callView), true);
  }
+});
+
+test('retired view is not navigable or linkable; old links resolve safely', () => {
+ assert.equal(lib.resolveCallCenterView('tempos-diarios'), 'overview');
+ assert.equal(lib.CALL_CENTER_NAV_ITEMS.some(item=>item.id==='tempos-diarios'),false);
+ assert.equal(registry.isExistingDashboardCode('tma-tme-diario'),false);
+ const retired={codigo:'tma-tme-diario',nome:'TMA e TME diário',estado:'publicado',posicao:1};
+ const active={codigo:'chamadas-por-hora',nome:'Chamadas por hora',estado:'publicado',posicao:0};
+ assert.deepEqual(registry.parseActiveDashboardItems([retired,active]),[active]);
+ assert.deepEqual(registry.parseActiveDashboardItems([retired]),[]);
+ assert.equal(registry.parseActiveDashboardItems([{...retired,posicao:-1}]),null);
+ assert.equal(registry.parseActiveDashboardItems([{...active,codigo:'unknown'}]),null);
 });

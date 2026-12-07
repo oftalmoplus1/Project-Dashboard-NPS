@@ -14,3 +14,12 @@ Fonte `public.relatorio_chamadas`, chamadas recebidas, faixas de uma hora em Ame
 ## Aceite
 
 Testes unitários de registro e rotas legadas, smoke administrativo com vínculos antigos, lint, typecheck, build e homologação no navegador. Não publicar antes de verificar CI e dados reais.
+
+## Incremento 2 — backend versionado
+- SQL de instalação revisável em `docs/sql/dashboard_chamadas_hora_historico.sql` (não executado). A API nova é `GET /api/chamadas/por-hora/historico?start=YYYY-MM-DD&end=YYYY-MM-DD`; a antiga segue intacta.
+- Janela histórica: seis meses de calendário anteriores ao mês da data inicial. Ex.: 01–07/12/2026 → 01/06–30/11/2026. Não sobrepor períodos; ignorar o intervalo entre o início do mês e o filtro. Média ponderada pelos dias observados, não média simples de médias mensais.
+- Denominador provisório: dia com pelo menos uma chamada recebida com ID não nulo, em horário de Brasília. Dias com zero chamadas e lacunas de coleta não são identificáveis por essa fonte isolada. Meses observados não significam meses completos. Hoje é parcial e exclui timestamps futuros.
+- A RPC devolve 24 faixas e contagens inteiras; a API valida limites e consistência e calcula médias, diferenças e percentuais sem arredondamento intermediário. Nulos representam ausência de observação; zero em faixa observada é válido. Percentual nulo se média histórica zero.
+- Segurança: role admin atual em auth.users e verificação na API; wrapper invoker, definer privado, search_path vazio, sem service_role, sem novas permissões de tabela. Conferir schema privado não exposto e grants antes da instalação. Nenhum dado bruto é devolvido.
+- Homologação: verificar tipo de init_time, unicidade de id, cobertura diária, conciliar totais com RPC antiga para dias fechados, verificar 24 linhas e contagens por mês, testar admin/gestor/anon e latência. Executar testes sintéticos via CI; não equivalem a testar SQL real.
+- Próximo incremento: integrar a API ao SVG existente, exibir dias observados/meses disponíveis e aviso de parcialidade, manter interação sobre toda a faixa e a linha histórica. Não substituir erros por zeros.

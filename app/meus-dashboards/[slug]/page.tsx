@@ -4,7 +4,7 @@ import AppShell from '@/components/app-shell';
 import { SESSION_COOKIE } from '@/lib/server/auth-session';
 import { getAuthorizedUser } from '@/lib/server/auth-session';
 import { getSupabaseServerConfig } from '@/lib/server/supabase-config';
-import { isDashboardItem, existingDashboards, type DashboardItem } from '@/lib/dashboard-registry';
+import { parseActiveDashboardItems, isRetiredDashboardCode, existingDashboards } from '@/lib/dashboard-registry';
 
 export const dynamic='force-dynamic';
 
@@ -56,10 +56,10 @@ export default async function TopicDashboardPage({
  }
  if(!Array.isArray(topics)||!topics.every(isTopico))notFound();
  const topic=topics.find((t:Topico)=>t.slug===slug);
- if(!topic||!Array.isArray(dashboards)||!dashboards.every(isDashboardItem))notFound();
-
- const rows= dashboards as DashboardItem[];
+ const rows=parseActiveDashboardItems(dashboards);
+ if(!topic||!rows)notFound();
  const filters=await searchParams;
+ if(isRetiredDashboardCode(filters.dashboard))redirect(`/meus-dashboards/${slug}`);
  const chosen=typeof filters.dashboard==='string'?filters.dashboard:rows[0]?.codigo;
  if(chosen&&!rows.some(item=>item.codigo===chosen))notFound();
 

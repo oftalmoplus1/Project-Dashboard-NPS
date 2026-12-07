@@ -4,7 +4,7 @@ import { cookies } from 'next/headers';
 import { SESSION_COOKIE } from '@/lib/server/auth-session';
 import { verifySupabaseUser } from '@/lib/server/verify-supabase-user';
 import { getSupabaseServerConfig } from '@/lib/server/supabase-config';
-import { isDashboardItem, isExistingDashboardCode } from '@/lib/dashboard-registry';
+import { parseActiveDashboardItems, isExistingDashboardCode, isRetiredDashboardCode } from '@/lib/dashboard-registry';
 
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
@@ -42,8 +42,8 @@ export async function GET(
    {error:'Associações de dashboards ainda indisponíveis.'},
    {status:response.status===401||response.status===403?403:503,headers:noStore}
   );
-  const payload:unknown=await response.json();
-  if(!Array.isArray(payload)||!payload.every(isDashboardItem)){
+  const payload=parseActiveDashboardItems(await response.json());
+  if(!payload){
    return NextResponse.json({error:'Associações inconsistentes.'},{status:502,headers:noStore});
   }
   return NextResponse.json({rows:payload},{headers:noStore});
@@ -125,7 +125,7 @@ export async function DELETE(
   return NextResponse.json({error:'Dados inválidos.'},{status:400,headers:noStore});
  }
  const {codigo,confirmar_codigo}=body as Record<string,unknown>;
- if(!isExistingDashboardCode(codigo)||confirmar_codigo!==codigo){
+ if((!isExistingDashboardCode(codigo)&&!isRetiredDashboardCode(codigo))||typeof codigo!=='string'||confirmar_codigo!==codigo){
   return NextResponse.json({error:'Confirme exatamente o código do dashboard para removê-lo do tópico.'},{status:400,headers:noStore});
  }
  try {

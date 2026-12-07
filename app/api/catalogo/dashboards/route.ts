@@ -3,7 +3,7 @@ import { cookies } from 'next/headers';
 import { SESSION_COOKIE } from '@/lib/server/auth-session';
 import { verifySupabaseUser } from '@/lib/server/verify-supabase-user';
 import { getSupabaseServerConfig } from '@/lib/server/supabase-config';
-import { existingDashboards, isDashboardItem } from '@/lib/dashboard-registry';
+import { existingDashboards, parseActiveDashboardItems } from '@/lib/dashboard-registry';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -50,8 +50,8 @@ export async function GET() {
    return NextResponse.json({ error: 'Catálogo de tópicos inconsistente.' }, { status: 502, headers: noStore });
   }
   const links = await Promise.all((topics as Topic[]).map(async topic => {
-   const rows: unknown = await rpc(token, 'dashboard_catalogo_listar_dashboards_topico', { p_slug: topic.slug });
-   if (!Array.isArray(rows) || !rows.every(isDashboardItem)) throw new Error('associacoes-invalidas');
+   const rows = parseActiveDashboardItems(await rpc(token, 'dashboard_catalogo_listar_dashboards_topico', { p_slug: topic.slug }));
+   if (!rows) throw new Error('associacoes-invalidas');
    return { topic, rows };
   }));
   const map = new Map<string, Entry>(
@@ -69,7 +69,7 @@ export async function GET() {
   }
   return NextResponse.json({
    rows: Array.from(map.values()).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
-   note: 'O inventário inclui as cinco visualizações implementadas; outras definições dependem do editor visual.'
+   note: 'O inventário inclui as quatro visualizações implementadas; outras definições dependem do editor visual.'
   }, { headers: noStore });
  } catch {
   return NextResponse.json({ error: 'Não foi possível carregar o catálogo completo. Nenhuma lista parcial foi exibida.' }, { status: 503, headers: noStore });

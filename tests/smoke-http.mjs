@@ -62,6 +62,11 @@ const upstream = createServer(async (req, res) => {
       // Emulate a server cap lower than the requested page size.
       return send(206, fixtures.slice(offset, offset + 1), mode === 'missing-count' ? {} : { 'Content-Range': `${offset}-${offset}/2` });
     }
+    if (url.pathname.endsWith('/dashboard_chamadas_hora_historico')) {
+      if(mode==='history-missing')return send(404,{});
+      const rows=Array.from({length:24},(_,hora)=>({hora,total_atual:hora===8?120:0,total_historico:hora===8?200:0,dias_atuais:2,dias_historicos:4,meses_historicos:2}));
+      return send(200,mode==='history-invalid'?rows.slice(1):rows);
+    }
     if (url.pathname.endsWith('/dashboard_chamadas_por_hora')) return send(200, Array.from({ length: 24 }, (_, hora) => ({ hora, total: hora === 8 ? 120 : 0, atendidas: hora === 8 ? 80 : 0, nao_atendidas: hora === 8 ? 20 : 0, abandonadas: hora === 8 ? 15 : 0, outras: hora === 8 ? 5 : 0 })));
     if (url.pathname.endsWith('/dashboard_chamadas_tempos_e_filas')) return send(200, [{ taxa_abandono_fila: 12, tma_segundos: 90, tme_segundos: 40 }]);
     if (url.pathname.endsWith('/dashboard_chamadas_tempos_por_dia')) return send(200, [{ dia: '2026-01-02', tma_segundos: 90, tme_segundos: 40 }, { dia: '2026-01-03', tma_segundos: null, tme_segundos: null }]);
@@ -90,7 +95,7 @@ try {
     await delay(100);
   }
   assert.ok(ready, 'Application readiness');
-  for (const route of ['/api/chamadas', '/api/chamadas/por-hora', '/api/chamadas/indicadores', '/api/chamadas/tempos-por-dia', '/api/chamadas/filas']) {
+  for (const route of ['/api/chamadas', '/api/chamadas/por-hora', '/api/chamadas/por-hora/historico', '/api/chamadas/indicadores', '/api/chamadas/tempos-por-dia', '/api/chamadas/filas']) {
     await check(`session required: ${route}`, async () => assert.equal((await request(route + query)).status, 401));
   }
   for (const token of ['manager-test-session', 'expired-test-session', 'unprivileged-test-session']) {
@@ -117,6 +122,22 @@ try {
   await check('accept proven empty result', async () => { mode = 'empty'; const response = await request('/api/chamadas' + query, 'admin-test-session'); assert.equal(response.status, 200); assert.deepEqual((await response.json()).rows, []); });
   mode = 'normal';
   await check('hourly route returns complete 24-hour data', async () => { const response = await request('/api/chamadas/por-hora' + query, 'admin-test-session'); assert.equal(response.status, 200); assert.equal((await response.json()).rows.length, 24); });
+  await check('historical hourly API validates coverage, computes comparable means and denies unauthorized callers',async()=>{
+    const route='/api/chamadas/por-hora/historico'+query;
+    assert.equal((await request(route,'manager-test-session')).status,403);
+    const response=await request(route,'admin-test-session');
+    assert.equal(response.status,200);
+    const data=await response.json();
+    assert.equal(data.rows.length,24);
+    assert.equal(data.rows[8].atual,60);
+    assert.equal(data.rows[8].historico,50);
+    assert.ok(Math.abs(data.rows[8].variacao-20)<1e-9);
+    mode='history-invalid';
+    assert.equal((await request(route,'admin-test-session')).status,502);
+    mode='history-missing';
+    assert.equal((await request(route,'admin-test-session')).status,503);
+    mode='normal';
+  });
   await check('legacy time route remains compatible but is explicitly not TEF', async () => {
     const response = await request('/api/chamadas/indicadores' + query, 'admin-test-session');
     assert.equal(response.status, 200);

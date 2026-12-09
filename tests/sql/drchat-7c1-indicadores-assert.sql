@@ -38,6 +38,57 @@ INSERT INTO drchat.conversas VALUES
  ('depois','tenant-test',ARRAY['COMPLETED'],'2026-05-27 03:00Z',now(),'a','WhatsApp','Contato',NULL,NULL,NULL),
  ('legado','tenant-test',ARRAY['COMPLETED'],'2026-05-26 08:00Z',NULL,'a','WhatsApp','Contato',NULL,NULL,NULL);
 \ir ../../docs/sql/drchat_fase7c1_indicadores_diagnostico_PROPOSTA.sql
+\if :{?drchat_harden}
+ALTER TABLE auth.users ADD COLUMN email text;
+ALTER TABLE drchat.conversas ADD COLUMN contact_data text;
+ALTER TABLE auth.users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE drchat.conversas ENABLE ROW LEVEL SECURITY;
+ALTER TABLE drchat.equipes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE drchat.sync_state ENABLE ROW LEVEL SECURITY;
+GRANT USAGE ON SCHEMA drchat TO service_role;
+GRANT SELECT,INSERT,UPDATE ON drchat.conversas TO service_role;
+CREATE POLICY fixture_service ON drchat.conversas FOR ALL TO service_role USING(true) WITH CHECK(true);
+\ir ../../docs/sql/drchat_fase7c4_menor_privilegio_PROPOSTA.sql
+BEGIN;
+DO $
+BEGIN
+ IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_roles r ON r.oid=p.proowner
+ WHERE p.oid='dashboard_private.drchat_indicadores_diagnostico(date,date,text,text[])'::regprocedure
+ AND r.rolname='drchat_dashboard_reader' AND NOT r.rolsuper AND NOT r.rolbypassrls AND NOT r.rolcanlogin)
+ OR pg_has_role('authenticated','drchat_dashboard_reader','MEMBER')
+ OR pg_has_role('anon','drchat_dashboard_reader','MEMBER')
+ OR pg_has_role('service_role','drchat_dashboard_reader','MEMBER')
+ OR has_column_privilege('drchat_dashboard_reader','auth.users','email','SELECT')
+ OR has_column_privilege('drchat_dashboard_reader','drchat.conversas','contact_data','SELECT')
+ THEN RAISE EXCEPTION 'Proprietario ou grants incorretos'; END IF;
+END $;
+SET LOCAL ROLE drchat_dashboard_reader;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+DO $ BEGIN
+ IF (SELECT count(id) FROM auth.users)<>1 THEN RAISE EXCEPTION 'RLS auth.users incorreta'; END IF;
+ BEGIN
+  PERFORM email FROM auth.users;
+  RAISE EXCEPTION 'Email acessivel';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN
+  PERFORM contact_data FROM drchat.conversas;
+  RAISE EXCEPTION 'Dados de contato acessiveis';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN
+  UPDATE drchat.conversas SET status=ARRAY['PENDING'];
+  RAISE EXCEPTION 'Papel leitor pode alterar dados';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $;
+RESET ROLE;
+SET LOCAL ROLE service_role;
+DO $ BEGIN
+ IF (SELECT count(*) FROM drchat.conversas)<>8 THEN RAISE EXCEPTION 'Leitura integracao mudou'; END IF;
+ UPDATE drchat.conversas SET status=status WHERE id='r1';
+ IF NOT FOUND THEN RAISE EXCEPTION 'Escrita integracao mudou'; END IF;
+END $;
+ROLLBACK;
+SELECT 'PASS - menor privilegio, RLS auth, colunas privadas e integracao preservada' AS resultado;
+\endif
 BEGIN;
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);

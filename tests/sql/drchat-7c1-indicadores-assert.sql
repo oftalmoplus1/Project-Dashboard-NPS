@@ -51,7 +51,7 @@ GRANT SELECT,INSERT,UPDATE ON drchat.conversas TO service_role;
 CREATE POLICY fixture_service ON drchat.conversas FOR ALL TO service_role USING(true) WITH CHECK(true);
 \ir ../../docs/sql/drchat_fase7c4_menor_privilegio_PROPOSTA.sql
 BEGIN;
-DO $
+DO $$
 BEGIN
  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_roles r ON r.oid=p.proowner
  WHERE p.oid='dashboard_private.drchat_indicadores_diagnostico(date,date,text,text[])'::regprocedure
@@ -62,10 +62,10 @@ BEGIN
  OR has_column_privilege('drchat_dashboard_reader','auth.users','email','SELECT')
  OR has_column_privilege('drchat_dashboard_reader','drchat.conversas','contact_data','SELECT')
  THEN RAISE EXCEPTION 'Proprietario ou grants incorretos'; END IF;
-END $;
+END $$;
 SET LOCAL ROLE drchat_dashboard_reader;
 SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
-DO $ BEGIN
+DO $$ BEGIN
  IF (SELECT count(id) FROM auth.users)<>1 THEN RAISE EXCEPTION 'RLS auth.users incorreta'; END IF;
  BEGIN
   PERFORM email FROM auth.users;
@@ -79,14 +79,14 @@ DO $ BEGIN
   UPDATE drchat.conversas SET status=ARRAY['PENDING'];
   RAISE EXCEPTION 'Papel leitor pode alterar dados';
  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
-END $;
+END $$;
 RESET ROLE;
 SET LOCAL ROLE service_role;
-DO $ BEGIN
+DO $$ BEGIN
  IF (SELECT count(*) FROM drchat.conversas)<>8 THEN RAISE EXCEPTION 'Leitura integracao mudou'; END IF;
  UPDATE drchat.conversas SET status=status WHERE id='r1';
  IF NOT FOUND THEN RAISE EXCEPTION 'Escrita integracao mudou'; END IF;
-END $;
+END $$;
 ROLLBACK;
 SELECT 'PASS - menor privilegio, RLS auth, colunas privadas e integracao preservada' AS resultado;
 \endif

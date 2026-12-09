@@ -63,6 +63,37 @@ psql -X -v ON_ERROR_STOP=1 -f tests/sql/editor-layout-assert.sql
 # Fase 4D: contrato V2 aplicado SOMENTE no Postgres efemero da CI.
 psql -X -v ON_ERROR_STOP=1 -f docs/sql/editor_visual_fase4d_queue_config_PROPOSTA.sql
 psql -X -v ON_ERROR_STOP=1 -f tests/sql/editor-queue-config-assert.sql
+# V3 proposto: testar no banco descartavel, restaurar V2 somente apos ROLLBACK dos fixtures V3.
+psql -X -v ON_ERROR_STOP=1 -f docs/sql/drchat_fase7e1b_layout_preflight_READONLY.sql
+# Exercitar o mesmo arquivo consolidado que sera aplicado em producao.
+psql -X -v ON_ERROR_STOP=1 -f tests/sql/drchat-implantacao-consolidada-bootstrap.sql
+# Validar primeiro a instalacao normal, sem alterar atributos do papel leitor.
+psql -X -v ON_ERROR_STOP=1 -f docs/sql/drchat_implantacao_consolidada_PROPOSTA.sql
+psql -X -v ON_ERROR_STOP=1 -f docs/sql/drchat_implantacao_posflight_READONLY.sql
+psql -X -v ON_ERROR_STOP=1 -f tests/sql/drchat-equipes-assert.sql
+psql -X -v ON_ERROR_STOP=1 -f tests/sql/editor-drchat-v3-assert.sql
+# Rollback seguro apenas depois de os fixtures V3 serem revertidos pelos testes.
+psql -X -v ON_ERROR_STOP=1 -f docs/sql/drchat_implantacao_ROLLBACK_PROPOSTA.sql
+# Falha deliberada na segunda metade, depois de substituir V2 por V3 na transacao.
+psql -X -v ON_ERROR_STOP=1 -c "ALTER ROLE drchat_dashboard_reader INHERIT"
+if psql -X -v ON_ERROR_STOP=1 -f docs/sql/drchat_implantacao_consolidada_PROPOSTA.sql >/tmp/drchat-atomic-failure.log 2>&1; then
+  echo "ERRO: instalacao deveria abortar no guard do leitor" >&2
+  exit 1
+fi
+grep -q 'Menor privilegio 7C.4 nao confirmado' /tmp/drchat-atomic-failure.log
+psql -X -v ON_ERROR_STOP=1 <<'SQL'
+DO $assert$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM pg_proc WHERE oid='dashboard_catalog.editor_layout_salvar(uuid,bigint,jsonb)'::regprocedure
+ AND md5(replace(prosrc,E'\r\n',E'\n'))='b28b60a50138eef14d47c992584c96d0')
+ OR to_regprocedure('public.dashboard_drchat_equipes_administrativas()') IS NOT NULL
+ OR to_regprocedure('dashboard_private.drchat_equipes_administrativas()') IS NOT NULL
+ THEN RAISE EXCEPTION 'Instalacao parcial nao revertida'; END IF;
+END
+$assert$;
+ALTER ROLE drchat_dashboard_reader NOINHERIT;
+SQL
+echo "DRCHAT_ATOMIC_ROLLBACK_PASSED"
 # Exercicio de rollback, depois que o layout V2 foi substituido por legado no teste.
 psql -X -v ON_ERROR_STOP=1 -f docs/sql/editor_visual_fase4d_queue_config_ROLLBACK_PROPOSTA.sql
 psql -X -v ON_ERROR_STOP=1 -f tests/sql/editor-queue-rollback-assert.sql

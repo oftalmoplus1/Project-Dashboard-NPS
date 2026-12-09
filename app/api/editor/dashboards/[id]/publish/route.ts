@@ -4,7 +4,8 @@ import { SESSION_COOKIE } from '@/lib/server/auth-session';
 import { verifySupabaseUser } from '@/lib/server/verify-supabase-user';
 import { allowedMutationOrigin } from '@/lib/server/public-origin';
 import { getSupabaseServerConfig } from '@/lib/server/supabase-config';
-import { parseEditorLayoutSnapshot } from '@/lib/editor-layout-contract';
+import { parseEditorDraftSnapshot } from '@/lib/editor-layout-v3-proposal';
+import { localToday } from '@/lib/call-chart-data';
 import { assessEditorPublication } from '@/lib/editor-publication-eligibility';
 
 export const runtime = 'nodejs';
@@ -72,9 +73,9 @@ export async function POST(request: Request, context: Context) {
   }
   const rows: unknown = await snapshotResponse.json();
   if (!Array.isArray(rows) || rows.length !== 1) return fail(502, 'Rascunho inconsistente.');
-  const snapshot = parseEditorLayoutSnapshot({
+  const snapshot = parseEditorDraftSnapshot({
    revision: rows[0]?.revisao, blocks: rows[0]?.blocos
-  });
+  },localToday(new Date()),true);
   if (!snapshot) return fail(502, 'Rascunho inconsistente.');
   if (snapshot.revision !== body.revision) {
    return fail(409, 'O layout foi alterado. Recarregue antes de publicar.');

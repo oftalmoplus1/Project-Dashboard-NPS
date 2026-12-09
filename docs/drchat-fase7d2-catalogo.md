@@ -1,0 +1,12 @@
+# DrChat — Fase 7D.2: inventário administrativo de fontes
+
+Base: branch feature/drchat-fase7d1, ponto seguro f77f1d2164f88a80c44257eb5bf9b231dc05388d. CI 7D.1 run 48333518536 concluído com sucesso em ambos jobs, incluindo DRCHAT_PREVIEW_SMOKE_PASSED=8, EDITOR_SOURCE_CATALOG_SMOKE_PASSED=5 e VISUAL_EDITOR_SMOKE_PASSED=20. JWT real permanece pendente; não houve deploy.
+
+## Escopo
+Inventariar drchat_conversas em /api/catalogo/fontes-editor e exibir em /fontes (Administração), preservando natureza dos demais catálogos. Natureza própria coorte_criacao_estado_atual: recorte de criação em dias encerrados de 26/05/2026 em diante, máximo 366 dias inclusivos, fuso America/Sao_Paulo; estado atual, não histórico de transições. Nove indicadores candidatos correspondem às chaves agregadas da RPC, com unidades contagem, percentual e duração. Dimensões equipe, plataforma e origem. Ausência de registros não comprova zero operacional; amostras ausentes não viram zero; TMA/primeira resposta não equivalem necessariamente a atendimento humano. Sem dados individuais ou consultas de tabela/RPC pelo catálogo. O registro não concede autorização e mantém consultasHabilitadas=false, indicadores em_analise. Não alterar VisualSource, contrato de layout, SQL, catálogo de publicação, renderizadores, menus ou dependências. Não incluir canal nominal, atendentes ou separação humano/bot.
+
+## Verificação
+Atualiza smoke de catálogo HTTP para conferir fonte, natureza, nove métricas, três dimensões, avisos, bloqueio de consultas e IDs sensíveis. Browser smoke verifica card DrChat em /fontes e rejeição HTTP 400 de tentativa de salvar bloco DrChat antes da aprovação do contrato. CI completo existente inclui os dois testes, além de regressões da API e do Editor Visual. Resultados devem ser conferidos no run do commit final; não inferir aprovação a partir da 7D.1.
+
+## Próximo incremento
+7D.3: homologação real da prévia HTTP da API 7D.1 em deployment controlado (flag false por padrão), com sessão normal de administrador e negação anônima; sem compartilhar token, sem serviço privilegiado, sem publicar main automaticamente. 7E: especificar/implementar contrato de configuração versionado, filtros, renderizadores KPI/tabela/barras e estados de erro/carregamento/provisório, mantendo publicação bloqueada. A importação histórica continua separada. Corrigir e testar a primeira janela incremental antes de ativar, concluir conciliação de semântica/dados e ACL de monitoramento antes de liberar produção.

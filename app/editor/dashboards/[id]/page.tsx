@@ -69,7 +69,7 @@ export default async function DashboardEditorPage({
  const draft = rows.find((row: DraftRow) => row.id === id && row.estado === 'rascunho');
  if (!draft) notFound();
 
- return <DashboardVisualEditor dashboard={{
+ return <DashboardVisualEditor drchatPreviewEnabled={process.env.DRCHAT_ADMIN_PREVIEW_ENABLED === 'true'} drchatEnabled={process.env.DRCHAT_DRAFT_V3_ENABLED === 'true'} dashboard={{
   id: draft.id, nome: draft.nome, topicoNome: draft.topico_nome
  }}/>;
 }

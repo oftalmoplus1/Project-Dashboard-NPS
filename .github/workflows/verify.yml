@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - feature/visao-geral-chamadas
+      - feature/drchat-fase7d1
       - main
   pull_request:
     branches:
@@ -26,7 +27,7 @@ jobs:
       - name: Relatorio de dependencias de desenvolvimento
         continue-on-error: true
         run: npm audit --json
-      - run: node --test tests/call-data.test.mjs tests/hourly-history.test.mjs tests/call-center-design.test.mjs tests/ligsim-reports.test.mjs tests/queue-snapshot.test.mjs tests/editor-queue-snapshot-view.test.mjs tests/editor-publication-eligibility.test.mjs
+      - run: node --test tests/call-data.test.mjs tests/hourly-history.test.mjs tests/call-center-design.test.mjs tests/ligsim-reports.test.mjs tests/queue-snapshot.test.mjs tests/editor-queue-snapshot-view.test.mjs tests/editor-publication-eligibility.test.mjs tests/editor-drchat-settings.test.mjs
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build
@@ -38,6 +39,8 @@ jobs:
         run: node tests/smoke-dashboard-drafts.mjs
       - name: Verificar catalogo administrativo de fontes sem acesso a tabelas
         run: node tests/smoke-editor-source-catalog.mjs
+      - name: Validar API administrativa DrChat com Supabase simulado
+        run: node tests/smoke-drchat-preview.mjs
       - name: Reutilizar navegador da versao fixada
         uses: actions/cache@v4
         with:
@@ -54,7 +57,9 @@ jobs:
           node "$RUNNER_TEMP/callcenter-browser/node_modules/playwright/cli.js" install chromium --only-shell
       # Editor autosave regression runs before unrelated Call Center design tests.
       - name: Validar editor visual com autenticacao simulada
-        run: PLAYWRIGHT_MODULE="$RUNNER_TEMP/callcenter-browser/node_modules/playwright/index.mjs" node tests/smoke-visual-editor.mjs
+        run: DRCHAT_DRAFT_V3_ENABLED=false PLAYWRIGHT_MODULE="$RUNNER_TEMP/callcenter-browser/node_modules/playwright/index.mjs" node tests/smoke-visual-editor.mjs
+      - name: Validar editor visual com rascunhos DrChat V3 habilitados no simulador
+        run: DRCHAT_DRAFT_V3_ENABLED=true PLAYWRIGHT_MODULE="$RUNNER_TEMP/callcenter-browser/node_modules/playwright/index.mjs" node tests/smoke-visual-editor.mjs
       - name: Validar design responsivo e navegacao com dados sinteticos
         run: PLAYWRIGHT_MODULE="$RUNNER_TEMP/callcenter-browser/node_modules/playwright/index.mjs" node tests/smoke-call-center-design.mjs
       - name: Guardar capturas da interface de teste

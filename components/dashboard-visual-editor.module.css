@@ -41,6 +41,7 @@
 .canvas{min-width:690px;min-height:840px;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-rows:64px;gap:10px;align-content:start;position:relative;padding:0;border:1px dashed var(--border);border-radius:15px;background-color:var(--panel);background-image:linear-gradient(90deg,rgba(122,137,143,.09) 1px,transparent 1px),linear-gradient(0deg,rgba(122,137,143,.09) 1px,transparent 1px);background-size:calc(100% / 12) 74px;box-shadow:var(--shadow)}
 .canvas:has(.emptyCanvas){display:grid}
 .emptyCanvas{grid-column:2 / 12;grid-row:3 / 7;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;text-align:center;color:var(--muted);border:2px dashed var(--border);border-radius:14px;padding:24px;pointer-events:none}
+.emptyCanvas button{pointer-events:auto}
 .emptyCanvas strong{font-size:18px;color:var(--text)}
 .emptyCanvas span{max-width:320px;line-height:1.6;font-size:12px}
 .block{min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow);position:relative;overflow:hidden}
@@ -151,3 +152,9 @@
 .publicationPrecheck ul{margin:6px 0 0;padding-left:20px;color:var(--muted)}
 .publicationPrecheck li{margin:3px 0}
 .publicationPrecheck li strong{color:var(--text)}
+
+/* DrChat: dashed average line with a wide pointer target and keyboard tooltip. */
+.drchatReference{cursor:help;outline:none}
+.drchatReferenceTooltip{opacity:0}
+.drchatReference:hover .drchatReferenceTooltip,.drchatReference:focus .drchatReferenceTooltip{opacity:1}
+.drchatReference:focus-visible>line:first-of-type{stroke-width:3}

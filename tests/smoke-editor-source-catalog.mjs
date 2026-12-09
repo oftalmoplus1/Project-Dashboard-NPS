@@ -89,7 +89,7 @@ try {
   assert.equal(response.headers.get('cache-control'), 'private, no-store');
   const result = await response.json();
   assert.equal(result.consultasHabilitadas, false);
-  assert.deepEqual(result.rows.map(x => x.id), ['listar_filas', 'relatorio_chamadas']);
+  assert.deepEqual(result.rows.map(x => x.id), ['listar_filas', 'relatorio_chamadas', 'drchat_conversas']);
   assert.ok(result.rows.every(x => x.consultasHabilitadas === false));
   assert.equal(result.rows[0].natureza, 'fotografia_atual');
   assert.equal(result.rows[1].natureza, 'historico_de_eventos');
@@ -97,12 +97,25 @@ try {
   assert.equal(result.rows[1].referenciaTemporal.includes('init_time'), true);
   assert.ok(result.rows.every(x => x.fuso === 'America/Sao_Paulo'));
   assert.ok(result.rows.every(x => x.indicadoresCandidatos.every(y => y.situacao === 'em_analise')));
+  const drchat = result.rows.find(x => x.id === 'drchat_conversas');
+  assert.equal(drchat.natureza, 'coorte_criacao_estado_atual');
+  assert.equal(drchat.origem, 'drchat.conversas');
+  assert.match(drchat.referenciaTemporal, /created_at/);
+  assert.match(drchat.politicaTemporal, /366 dias/);
+  assert.deepEqual(drchat.indicadoresCandidatos.map(x => x.id), [
+   'iniciadas','concluidas','pendentes','em_andamento','outras','taxa_conclusao_pct',
+   'tme_media_seg','tma_media_seg','resposta_media_seg'
+  ]);
+  assert.equal(drchat.indicadoresCandidatos.find(x => x.id === 'taxa_conclusao_pct').unidade,'percentual');
+  assert.deepEqual(drchat.dimensoesCandidatas.map(x => x.id), ['equipe','plataforma','origem']);
+  assert.ok(drchat.avisos.some(x => x.includes('Cobertura histórica incompleta')));
+  assert.ok(drchat.avisos.some(x => x.includes('publicação desabilitadas')));
   const exposedIds = result.rows.flatMap(x => [
    x.id,
    ...x.indicadoresCandidatos.map(metric => metric.id),
    ...x.dimensoesCandidatas.map(dimension => dimension.id)
   ]);
-  for (const forbidden of ['agent_name', 'dstchannel', 'src', 'dst', 'member']) {
+  for (const forbidden of ['agent_name', 'dstchannel', 'src', 'dst', 'member', 'user_id', 'channel_id', 'number', 'protocol', 'bot_id', 'utm']) {
    assert.ok(!exposedIds.includes(forbidden), `Sensitive identifier in catalog: ${forbidden}`);
   }
   assert.equal(dataRequests, 0, 'No RPC or table query allowed');
@@ -110,7 +123,7 @@ try {
  await check('dynamic query string cannot trigger SQL or arbitrary source selection', async () => {
   const response = await request('source-admin', endpoint + '?fonte=auth.users&sql=drop%20table%20x');
   assert.equal(response.status, 200);
-  assert.deepEqual((await response.json()).rows.map(x => x.id), ['listar_filas', 'relatorio_chamadas']);
+  assert.deepEqual((await response.json()).rows.map(x => x.id), ['listar_filas', 'relatorio_chamadas', 'drchat_conversas']);
   assert.equal(dataRequests, 0);
  });
  await check('state-changing methods are not accepted', async () => {

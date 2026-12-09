@@ -17,6 +17,12 @@ import { useEditorDraftAutosave } from './use-editor-draft-autosave';
 import { useEditorQueueSnapshot, type SnapshotPreviewState } from './use-editor-queue-snapshot';
 import EditorQueueSnapshotBlock from './editor-queue-snapshot-block';
 import { DEFAULT_QUEUE_SETTINGS, type QueueViewSettings, type QueueSortField, type QueueLimit } from '@/lib/editor-queue-settings';
+import EditorDrchatProperties from './editor-drchat-properties';
+import EditorDrchatBlock from './editor-drchat-block';
+import {buildDrchatDashboardTemplate} from '@/lib/editor-drchat-template';
+import {useEditorDrchatPreview,type DrchatPreviewState} from './use-editor-drchat-preview';
+import { parseDrchatComponentConfig } from '@/lib/editor-drchat-settings';
+import { localToday } from '@/lib/call-chart-data';
 import { assessEditorPublication } from '@/lib/editor-publication-eligibility';
 
 type DashboardInfo = { id: string; nome: string; topicoNome: string };
@@ -52,11 +58,18 @@ const allowedMetrics: Record<Exclude<VisualSource, null>, ReadonlyArray<{ id: st
  relatorio_chamadas: [
   { id: 'quantidade_chamadas', label: 'Quantidade de chamadas' },
  ],
+ drchat_conversas: [
+  {id:'iniciadas',label:'Conversas iniciadas'}, {id:'concluidas',label:'Conversas concluídas'},
+  {id:'pendentes',label:'Conversas pendentes'}, {id:'em_andamento',label:'Conversas em andamento'},
+  {id:'outras',label:'Outras situações'}, {id:'taxa_conclusao_pct',label:'Taxa de conclusão'},
+  {id:'tme_media_seg',label:'TME'}, {id:'tma_media_seg',label:'TMA'}, {id:'resposta_media_seg',label:'Tempo médio de primeira resposta'},
+ ],
 };
 
 const sourceNames: Record<Exclude<VisualSource, null>, string> = {
  listar_filas: 'Filas (última coleta)',
  relatorio_chamadas: 'Relatório de chamadas',
+ drchat_conversas: 'Atendimento Digital — DrChat',
 };
 
 const MAX_UNDO = 50;
@@ -66,13 +79,14 @@ function unchanged(a: readonly VisualBlock[], b: readonly VisualBlock[]) {
  return JSON.stringify(a) === JSON.stringify(b);
 }
 
-function BlockContent({ block, snapshot }: { block: VisualBlock; snapshot: SnapshotPreviewState }) {
+function BlockContent({ block, snapshot, drchat }: { block: VisualBlock; snapshot: SnapshotPreviewState; drchat:DrchatPreviewState }) {
  const Icon = icons[block.kind];
  if (block.kind === 'text') {
   return <p className={styles.textContent}>
    {block.text.trim() || 'Selecione este bloco para escrever uma anotação no painel de propriedades.'}
   </p>;
  }
+ if (block.source==='drchat_conversas') return <EditorDrchatBlock block={block} state={drchat}/>;
  if (block.source === 'listar_filas') {
   if (block.metric && !['received','answered','abandoned'].includes(block.metric)) {
    return <p className={styles.snapshotMessage}>Indicador legado sem prévia nesta fase. Selecione as três métricas, recebidas ou atendidas.</p>;
@@ -89,7 +103,7 @@ function BlockContent({ block, snapshot }: { block: VisualBlock; snapshot: Snaps
 /**
  * Fase 3B: config drafts only. Server confirms every save and never publishes.
  */
-export default function DashboardVisualEditor({ dashboard }: { dashboard: DashboardInfo }) {
+export default function DashboardVisualEditor({ dashboard, drchatEnabled, drchatPreviewEnabled }: { dashboard: DashboardInfo; drchatEnabled:boolean;drchatPreviewEnabled:boolean }) {
  const [blocks, setBlocks] = useState<VisualBlock[]>([]);
  const [past, setPast] = useState<VisualBlock[][]>([]);
  const [future, setFuture] = useState<VisualBlock[][]>([]);
@@ -110,7 +124,7 @@ export default function DashboardVisualEditor({ dashboard }: { dashboard: Dashbo
   setFuture([]);
   setSelectedId(null);
   nextLocalId.current = 0;
- });
+ },drchatEnabled);
  const selected = useMemo(() => blocks.find(block => block.id === selectedId) ?? null, [blocks, selectedId]);
  // This is a diagnostic only; the authenticated server must revalidate before publication.
  const publicationAssessment = useMemo(() => assessEditorPublication(blocks), [blocks]);
@@ -118,6 +132,8 @@ export default function DashboardVisualEditor({ dashboard }: { dashboard: Dashbo
   block.source === 'listar_filas' && ['kpi','table','bar'].includes(block.kind)
   && (block.metric === '' || ['received','answered','abandoned'].includes(block.metric)));
  const queueSnapshot = useEditorQueueSnapshot(snapshotEnabled);
+ const [drchatRefresh,setDrchatRefresh]=useState(0);
+ const drchatState=useEditorDrchatPreview(blocks,drchatEnabled&&drchatPreviewEnabled&&preview&&autosave.status!=='loading'&&autosave.status!=='error'&&autosave.status!=='conflict',drchatRefresh);
 
  useEffect(() => {
   if (!autosave.dirty && autosave.status !== 'saving') return;
@@ -244,6 +260,25 @@ export default function DashboardVisualEditor({ dashboard }: { dashboard: Dashbo
   commit(setVisualBlock(blocksRef.current, selected.id, changes));
  }
 
+ function addDrchatTemplate(){
+  if(!drchatEnabled||!autosave.editable||preview||blocksRef.current.length!==0)return;
+  const next=buildDrchatDashboardTemplate('2026-05-26','2026-05-31',localToday(new Date()),'drchat-'+Date.now());
+  if(!next){setFeedback('Não foi possível preparar o modelo DrChat. Confira o período inicial.');return;}
+  commit(next);setSelectedId(next[0].id);
+ }
+ function changeSource(source:VisualSource) {
+  if (!selected) return;
+  if (source==='drchat_conversas') {
+   if (!drchatEnabled || !['kpi','table','bar'].includes(selected.kind)) return;
+   const config=parseDrchatComponentConfig({kind:selected.kind,metric:'iniciadas',drchatConfig:{
+    version:1,range:{start:'2026-05-26',end:'2026-05-26'},selection:{mode:'all'},
+    ...(selected.kind==='kpi'?{dimension:'total'}:{dimension:'equipe',sortBy:'metric',direction:'desc',limit:10}),
+   }},localToday(new Date()));
+   if (!config) {setFeedback('Período inicial DrChat indisponível.');return;}
+   changeSelected({source,metric:config.metric,queueConfig:undefined,drchatConfig:config.drchatConfig});
+  } else changeSelected({source,metric:'',queueConfig:undefined,drchatConfig:undefined});
+ }
+
  function removeSelected() {
   if (!selected || !autosave.editable) return;
   commit(blocksRef.current.filter(block => block.id !== selected.id));
@@ -313,8 +348,9 @@ export default function DashboardVisualEditor({ dashboard }: { dashboard: Dashbo
      aria-label="Desfazer"><Undo2 size={17}/> <span>Desfazer</span></button>
     <button type="button" className={styles.secondaryButton} onClick={replay} disabled={!autosave.editable || !future.length}
      aria-label="Refazer"><Redo2 size={17}/> <span>Refazer</span></button>
-    <button type="button" className={styles.secondaryButton} onClick={() => setPreview(value => !value)}
+    <button type="button" className={styles.secondaryButton} onClick={() => {setPreview(value=>!value);setDrchatRefresh(value=>value+1);}}
      aria-pressed={preview}><Eye size={17}/> <span>{preview ? 'Voltar à edição' : 'Pré-visualizar'}</span></button>
+    {preview&&drchatPreviewEnabled&&blocks.some(b=>b.source==='drchat_conversas')&&<button type="button" className={styles.secondaryButton} onClick={()=>setDrchatRefresh(v=>v+1)}>Atualizar prévia DrChat</button>}
     <button type="button" disabled={!autosave.editable || !autosave.dirty || autosave.status === 'saving'}
      title="Solicitar gravação imediata do rascunho" onClick={autosave.saveNow}
      className={styles.secondaryButton}><Save size={16}/> Salvar agora</button>
@@ -328,7 +364,7 @@ export default function DashboardVisualEditor({ dashboard }: { dashboard: Dashbo
     ? 'Consultando layout salvo...'
     : autosave.status === 'saving' ? 'Salvando alterações no Supabase...'
     : autosave.status === 'ready' ? (autosave.dirty ? 'Alterações pendentes de gravação.' : 'Sem alterações pendentes.')
-    : autosave.message} A prévia da última coleta de listar_filas está disponível para administradores. Histórico por período e publicação continuam desabilitados.</span>
+    : autosave.message} A prévia da última coleta de listar_filas está disponível para administradores. Histórico DrChat apenas em prévia administrativa autorizada; publicação desabilitada.</span>
    {(autosave.status === 'error' || autosave.status === 'conflict') && <button type="button"
     className={styles.reloadButton} onClick={() => {
      if (window.confirm('Recarregar o layout do servidor? Alterações não confirmadas nesta aba serão descartadas.')) {
@@ -401,6 +437,8 @@ export default function DashboardVisualEditor({ dashboard }: { dashboard: Dashbo
       {blocks.length === 0 && <div className={styles.emptyCanvas} data-testid="editor-empty">
        <LayoutDashboard size={36} strokeWidth={1.4} />
        <strong>Monte seu dashboard</strong>
+       {drchatEnabled&&!preview&&autosave.editable&&<button type="button" className={styles.secondaryButton} onClick={addDrchatTemplate}>Adicionar modelo DrChat</button>}
+       {drchatEnabled&&!preview&&autosave.editable&&<small>12 componentes · período inicial 26 a 31/05/2026, editável · apenas rascunho</small>}
        <span>Adicione um componente pelo catálogo à esquerda ou arraste-o para cá.</span>
       </div>}
       {blocks.map(block => {
@@ -427,7 +465,7 @@ export default function DashboardVisualEditor({ dashboard }: { dashboard: Dashbo
          <strong>{block.title || 'Sem título'}</strong>
          {!preview && <span className={styles.blockType}>{VISUAL_COMPONENTS.find(item => item.kind === block.kind)?.label}</span>}
         </div>
-        <BlockContent block={block} snapshot={queueSnapshot}/>
+        <BlockContent block={block} snapshot={queueSnapshot} drchat={drchatState(block)}/>
         {!preview && active && autosave.editable && <button type="button"
          className={styles.resizeHandle}
          title="Arraste para redimensionar" aria-label={'Redimensionar ' + block.title}
@@ -467,25 +505,25 @@ export default function DashboardVisualEditor({ dashboard }: { dashboard: Dashbo
       <div className={styles.control}>
        <label htmlFor="editor-source">Fonte candidata</label>
        <select id="editor-source" value={selected.source ?? ''}
-        onChange={event => changeSelected({
-         source: event.target.value ? event.target.value as Exclude<VisualSource, null> : null,
-         metric: '',
-         queueConfig: undefined,
-        })}>
+        onChange={event => changeSource(event.target.value ? event.target.value as Exclude<VisualSource,null> : null)}>
         <option value="">Não selecionada</option>
         <option value="listar_filas">listar_filas · última coleta</option>
         <option value="relatorio_chamadas">relatorio_chamadas · histórico</option>
+        {drchatEnabled && ['kpi','table','bar'].includes(selected.kind) && <option value="drchat_conversas">Atendimento Digital — DrChat</option>}
        </select>
       </div>
       <div className={styles.control}>
        <label htmlFor="editor-metric">Indicador candidato</label>
        <select id="editor-metric" value={selected.metric} disabled={!selected.source}
         onChange={event => changeSelected({ metric: event.target.value })}>
-        <option value="">{selected.source === 'listar_filas'
-         ? 'As três métricas (última coleta)' : 'Escolha um indicador'}</option>
+        {selected.source!=='drchat_conversas' && <option value="">{selected.source === 'listar_filas'
+         ? 'As três métricas (última coleta)' : 'Escolha um indicador'}</option>}
         {selectedMetrics.map(metric => <option key={metric.id} value={metric.id} disabled={metric.disabled}>{metric.label}</option>)}
        </select>
       </div>
+      {selected.source==='drchat_conversas' && selected.drchatConfig && <EditorDrchatProperties
+       key={selected.id+JSON.stringify(selected.drchatConfig)} block={selected}
+       onApply={drchatConfig=>changeSelected({drchatConfig})}/>}
       {selected.source === 'listar_filas' && ['kpi','table','bar'].includes(selected.kind) && <>
        <div className={styles.control}>
         <label htmlFor="editor-queue-selection">Filas do componente</label>

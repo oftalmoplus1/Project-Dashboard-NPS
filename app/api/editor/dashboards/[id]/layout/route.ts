@@ -4,7 +4,11 @@ import { SESSION_COOKIE } from '@/lib/server/auth-session';
 import { verifySupabaseUser } from '@/lib/server/verify-supabase-user';
 import { allowedMutationOrigin } from '@/lib/server/public-origin';
 import { getSupabaseServerConfig } from '@/lib/server/supabase-config';
-import { parseEditorBlocks, parseEditorLayoutSnapshot } from '@/lib/editor-layout-contract';
+import { parseEditorBlocks } from '@/lib/editor-layout-contract';
+import { parseEditorDraftV3, parseEditorDraftSnapshot } from '@/lib/editor-layout-v3-proposal';
+import { localToday } from '@/lib/call-chart-data';
+const v3Enabled = () => process.env.DRCHAT_DRAFT_V3_ENABLED === 'true';
+const today = () => localToday(new Date());
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -76,9 +80,9 @@ export async function GET(_request: Request, context: Context) {
   if (!result.ok) return upstreamError(result);
   const rows: unknown = await result.json();
   if (!Array.isArray(rows) || rows.length !== 1) return failure('Layout retornado inválido.', 502);
-  const snapshot = parseEditorLayoutSnapshot({
+  const snapshot = parseEditorDraftSnapshot({
    revision: rows[0]?.revisao, blocks: rows[0]?.blocos,
-  });
+  },today(),v3Enabled());
   if (!snapshot) return failure('Layout retornado inválido.', 502);
   return NextResponse.json(snapshot, { headers: noStore });
  } catch {
@@ -119,7 +123,9 @@ export async function PUT(request: Request, context: Context) {
  if (!Number.isSafeInteger(body.revision) || (body.revision as number) < 0) {
   return failure('Revisão inválida.', 400);
  }
- const blocks = parseEditorBlocks(body.blocks);
+ const enabled = v3Enabled();
+ const civilDate = today();
+ const blocks = enabled ? parseEditorDraftV3(body.blocks,civilDate) : parseEditorBlocks(body.blocks);
  if (blocks === null) return failure('Componentes inválidos ou sobrepostos.', 400);
 
  try {
@@ -133,7 +139,7 @@ export async function PUT(request: Request, context: Context) {
   if (!result.ok) return upstreamError(result);
   const rows: unknown = await result.json();
   if (!Array.isArray(rows) || rows.length !== 1) return failure('Confirmação do layout inválida.', 502);
-  const saved = parseEditorLayoutSnapshot({ revision: rows[0]?.revisao, blocks: rows[0]?.blocos });
+  const saved = parseEditorDraftSnapshot({ revision: rows[0]?.revisao, blocks: rows[0]?.blocos },civilDate,enabled);
   if (!saved || saved.revision !== (body.revision as number) + 1
    || JSON.stringify(saved.blocks) !== JSON.stringify(blocks)) {
    return failure('Confirmação do layout inválida. Recarregue antes de salvar novamente.', 502);

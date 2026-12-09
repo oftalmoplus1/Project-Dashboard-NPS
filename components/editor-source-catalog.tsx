@@ -4,13 +4,13 @@ import { useEffect, useState } from 'react';
 import { Database, RefreshCw, ShieldCheck } from 'lucide-react';
 import styles from './editor-source-catalog.module.css';
 
-type Candidate = { id: string; nome: string; unidade: 'contagem' | 'duracao'; situacao: 'em_analise'; observacao: string };
+type Candidate = { id: string; nome: string; unidade: 'contagem' | 'duracao' | 'percentual'; situacao: 'em_analise'; observacao: string };
 type Dimension = { id: string; nome: string };
 type Source = {
  id: string;
  nome: string;
  origem: string;
- natureza: 'fotografia_atual' | 'historico_de_eventos';
+ natureza: 'fotografia_atual' | 'historico_de_eventos' | 'coorte_criacao_estado_atual';
  descricao: string;
  politicaTemporal: string;
  referenciaTemporal: string;
@@ -27,7 +27,7 @@ function isSource(value: unknown): value is Source {
  return typeof source.id === 'string'
   && typeof source.nome === 'string'
   && typeof source.origem === 'string'
-  && (source.natureza === 'fotografia_atual' || source.natureza === 'historico_de_eventos')
+  && (source.natureza === 'fotografia_atual' || source.natureza === 'historico_de_eventos' || source.natureza === 'coorte_criacao_estado_atual')
   && typeof source.descricao === 'string'
   && typeof source.politicaTemporal === 'string'
   && typeof source.referenciaTemporal === 'string'
@@ -38,7 +38,7 @@ function isSource(value: unknown): value is Source {
    if (!item || typeof item !== 'object' || Array.isArray(item)) return false;
    const value = item as Record<string, unknown>;
    return typeof value.id === 'string' && typeof value.nome === 'string'
-    && (value.unidade === 'contagem' || value.unidade === 'duracao')
+    && (value.unidade === 'contagem' || value.unidade === 'duracao' || value.unidade === 'percentual')
     && value.situacao === 'em_analise' && typeof value.observacao === 'string';
   })
   && Array.isArray(source.dimensoesCandidatas)
@@ -83,7 +83,7 @@ export default function EditorSourceCatalog() {
  return <>
   <div className="notice">
    <ShieldCheck size={17} aria-hidden="true" />
-   <span>Este catálogo exibe somente metadados. No Editor Visual, a prévia administrativa de listar_filas utiliza a consulta protegida da última coleta; séries históricas e publicação continuam desabilitadas.</span>
+   <span>Este catálogo exibe somente metadados. No Editor Visual, a prévia administrativa de listar_filas utiliza a consulta protegida da última coleta; DrChat está em homologação. Consultas históricas pelo Editor Visual e publicação continuam desabilitadas.</span>
   </div>
   <section className="panel" aria-label="Fontes candidatas para o Editor Visual">
    <div className="panel-head">

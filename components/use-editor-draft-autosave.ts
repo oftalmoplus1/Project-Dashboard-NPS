@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { parseEditorLayoutSnapshot } from '@/lib/editor-layout-contract';
+import { parseEditorDraftSnapshot } from '@/lib/editor-layout-v3-proposal';
+import { localToday } from '@/lib/call-chart-data';
 import type { VisualBlock } from '@/lib/editor-visual-layout';
 
 export type AutosaveState = 'loading' | 'ready' | 'saving' | 'error' | 'conflict';
@@ -15,6 +16,7 @@ export function useEditorDraftAutosave(
  dashboardId: string,
  blocks: readonly VisualBlock[],
  onHydrate: (loaded: VisualBlock[]) => void,
+ v3Enabled: boolean,
 ) {
  const [status, setStatus] = useState<AutosaveState>('loading');
  const [message, setMessage] = useState('');
@@ -32,7 +34,7 @@ export function useEditorDraftAutosave(
     const response = await fetch(url, { cache: 'no-store', signal: controller.signal });
     if (!response.ok) throw new Error('API de layout indisponível.');
     const value: unknown = await response.json();
-    const snapshot = parseEditorLayoutSnapshot(value);
+    const snapshot = parseEditorDraftSnapshot(value,localToday(new Date()),v3Enabled);
     if (!snapshot) throw new Error('Layout recebido inválido.');
     if (controller.signal.aborted) return;
     revision.current = snapshot.revision;
@@ -48,7 +50,7 @@ export function useEditorDraftAutosave(
   }
   void hydrate();
   return () => controller.abort();
- }, [url]);
+ }, [url,v3Enabled]);
 
  const fingerprint = JSON.stringify(blocks);
  const dirty = revision.current !== null && fingerprint !== saved.current;
@@ -83,7 +85,7 @@ export function useEditorDraftAutosave(
      return;
     }
     const data: unknown = await response.json();
-    const savedSnapshot = parseEditorLayoutSnapshot(data);
+    const savedSnapshot = parseEditorDraftSnapshot(data,localToday(new Date()),v3Enabled);
     if (!savedSnapshot || savedSnapshot.revision !== currentRevision + 1
      || JSON.stringify(savedSnapshot.blocks) !== JSON.stringify(snapshot)) {
      setStatus('error');
@@ -100,7 +102,7 @@ export function useEditorDraftAutosave(
    }
   }, forceSave ? 0 : 1100);
   return () => window.clearTimeout(timer);
- }, [fingerprint, dirty, status, forceSave, url, blocks]);
+ }, [fingerprint, dirty, status, forceSave, url, blocks,v3Enabled]);
 
  function saveNow() {
   if (status === 'ready' && dirty) setForceSave(value => value + 1);

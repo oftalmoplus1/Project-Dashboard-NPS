@@ -151,3 +151,9 @@
 .publicationPrecheck ul{margin:6px 0 0;padding-left:20px;color:var(--muted)}
 .publicationPrecheck li{margin:3px 0}
 .publicationPrecheck li strong{color:var(--text)}
+
+/* DrChat: dashed average line with a wide pointer target and keyboard tooltip. */
+.drchatReference{cursor:help;outline:none}
+.drchatReferenceTooltip{opacity:0}
+.drchatReference:hover .drchatReferenceTooltip,.drchatReference:focus .drchatReferenceTooltip{opacity:1}
+.drchatReference:focus-visible>line:first-of-type{stroke-width:3}

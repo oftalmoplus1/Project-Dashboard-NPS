@@ -19,6 +19,7 @@ import EditorQueueSnapshotBlock from './editor-queue-snapshot-block';
 import { DEFAULT_QUEUE_SETTINGS, type QueueViewSettings, type QueueSortField, type QueueLimit } from '@/lib/editor-queue-settings';
 import EditorDrchatProperties from './editor-drchat-properties';
 import EditorDrchatBlock from './editor-drchat-block';
+import {buildDrchatDashboardTemplate} from '@/lib/editor-drchat-template';
 import {useEditorDrchatPreview,type DrchatPreviewState} from './use-editor-drchat-preview';
 import { parseDrchatComponentConfig } from '@/lib/editor-drchat-settings';
 import { localToday } from '@/lib/call-chart-data';
@@ -259,6 +260,12 @@ export default function DashboardVisualEditor({ dashboard, drchatEnabled, drchat
   commit(setVisualBlock(blocksRef.current, selected.id, changes));
  }
 
+ function addDrchatTemplate(){
+  if(!drchatEnabled||!autosave.editable||preview||blocksRef.current.length!==0)return;
+  const next=buildDrchatDashboardTemplate('2026-05-26','2026-05-31',localToday(new Date()),'drchat-'+Date.now());
+  if(!next){setFeedback('Não foi possível preparar o modelo DrChat. Confira o período inicial.');return;}
+  commit(next);setSelectedId(next[0].id);
+ }
  function changeSource(source:VisualSource) {
   if (!selected) return;
   if (source==='drchat_conversas') {
@@ -430,6 +437,8 @@ export default function DashboardVisualEditor({ dashboard, drchatEnabled, drchat
       {blocks.length === 0 && <div className={styles.emptyCanvas} data-testid="editor-empty">
        <LayoutDashboard size={36} strokeWidth={1.4} />
        <strong>Monte seu dashboard</strong>
+       {drchatEnabled&&!preview&&autosave.editable&&<button type="button" className={styles.secondaryButton} onClick={addDrchatTemplate}>Adicionar modelo DrChat</button>}
+       {drchatEnabled&&!preview&&autosave.editable&&<small>12 componentes · período inicial 26 a 31/05/2026, editável · apenas rascunho</small>}
        <span>Adicione um componente pelo catálogo à esquerda ou arraste-o para cá.</span>
       </div>}
       {blocks.map(block => {

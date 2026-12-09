@@ -12,7 +12,7 @@ type NullableMetric = typeof sums[number] | typeof means[number] | 'taxa_conclus
 type Metrics = Record<Count,number> & Record<NullableMetric,number|null>;
 const metricKeys = [...counts,...sums,...means,'taxa_conclusao_pct'];
 const payloadKeys = ['versao','finalidade','publicacao_permitida','cobertura_homologada','duracoes_homologadas','aviso','inicio','fim','fuso','referencia_temporal','situacao','consultado_em','checkpoint_historico','checkpoint_incremental','dimensao','total','grupos'];
-const safeLabel = (v: unknown,max: number): v is string => typeof v==='string' && v.trim().length>0 && v.length<=max && !/[\u0000-\u001f\u007f]/.test(v);
+const safeLabel = (v: unknown,max: number): v is string => typeof v==='string' && v.trim().length>0 && v.length<=max && ![...v].some(c=>c.charCodeAt(0)<32 || c.charCodeAt(0)===127);
 function invalid(): never { throw new Error('Contrato DrChat inválido.'); }
 function record(v: unknown,keys: readonly string[]): Record<string,unknown> {
  if (v===null || typeof v!=='object' || Array.isArray(v)) return invalid();

@@ -42,6 +42,7 @@ INSERT INTO drchat.conversas VALUES
 ALTER TABLE auth.users ADD COLUMN email text;
 ALTER TABLE drchat.conversas ADD COLUMN contact_data text;
 ALTER TABLE auth.users ENABLE ROW LEVEL SECURITY;
+CREATE POLICY fixture_auth_public ON auth.users FOR SELECT TO PUBLIC USING(true);
 ALTER TABLE drchat.conversas ENABLE ROW LEVEL SECURITY;
 ALTER TABLE drchat.equipes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE drchat.sync_state ENABLE ROW LEVEL SECURITY;

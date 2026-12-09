@@ -6,6 +6,7 @@ on:
     paths:
       - 'docs/sql/drchat_fase7c1_indicadores_diagnostico_PROPOSTA.sql'
       - 'docs/sql/drchat_fase7c4_menor_privilegio_PROPOSTA.sql'
+      - 'docs/sql/drchat_fase7c6_homologacao_funcional_READONLY.sql'
       - 'tests/sql/drchat-7c1-indicadores-assert.sql'
       - '.github/workflows/drchat-sql-test.yml'
   pull_request:
@@ -14,6 +15,7 @@ on:
     paths:
       - 'docs/sql/drchat_fase7c1_indicadores_diagnostico_PROPOSTA.sql'
       - 'docs/sql/drchat_fase7c4_menor_privilegio_PROPOSTA.sql'
+      - 'docs/sql/drchat_fase7c6_homologacao_funcional_READONLY.sql'
       - 'tests/sql/drchat-7c1-indicadores-assert.sql'
       - '.github/workflows/drchat-sql-test.yml'
 permissions:
@@ -52,3 +54,5 @@ jobs:
           fi
       - name: Testar RPC e autorizacao com fixtures sinteticas
         run: psql -X -v ON_ERROR_STOP=1 -v drchat_harden=1 -f tests/sql/drchat-7c1-indicadores-assert.sql
+      - name: Homologar RPC endurecida em snapshot somente leitura
+        run: psql -X -v ON_ERROR_STOP=1 -f docs/sql/drchat_fase7c6_homologacao_funcional_READONLY.sql

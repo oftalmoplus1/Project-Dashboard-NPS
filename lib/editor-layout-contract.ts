@@ -6,7 +6,7 @@ import { parseQueueViewSettings } from './editor-queue-settings';
 /** Layout payload is *configuration*, never operational data or executable SQL. */
 export type EditorLayoutSnapshot = { revision: number; blocks: VisualBlock[] };
 
-const SOURCE_METRICS: Record<Exclude<VisualSource, null>, readonly string[]> = {
+const SOURCE_METRICS: Record<Exclude<VisualSource, null | 'drchat_conversas'>, readonly string[]> = {
  listar_filas: ['received', 'answered', 'abandoned', 'waiting_calls', 'abandon_less_30s',
   'abandon_more_30s', 'tma', 'tme'],
  relatorio_chamadas: ['quantidade_chamadas'],
@@ -35,7 +35,7 @@ export function parseEditorBlocks(value: unknown): VisualBlock[] | null {
    || (row.chartOrientation !== 'vertical' && row.chartOrientation !== 'horizontal')
    || typeof row.text !== 'string' || row.text.length > 2000) return null;
 
-  const source = row.source as VisualSource;
+  const source = row.source as Exclude<VisualSource,'drchat_conversas'>;
   const metric = row.metric as string;
   if (source === null ? metric !== '' : metric !== '' && !SOURCE_METRICS[source].includes(metric)) return null;
   if (row.kind === 'text' && (source !== null || metric !== '')) return null;

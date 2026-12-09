@@ -63,6 +63,11 @@ psql -X -v ON_ERROR_STOP=1 -f tests/sql/editor-layout-assert.sql
 # Fase 4D: contrato V2 aplicado SOMENTE no Postgres efemero da CI.
 psql -X -v ON_ERROR_STOP=1 -f docs/sql/editor_visual_fase4d_queue_config_PROPOSTA.sql
 psql -X -v ON_ERROR_STOP=1 -f tests/sql/editor-queue-config-assert.sql
+# V3 proposto: testar no banco descartavel, restaurar V2 somente apos ROLLBACK dos fixtures V3.
+psql -X -v ON_ERROR_STOP=1 -f docs/sql/drchat_fase7e1b_layout_preflight_READONLY.sql
+psql -X -v ON_ERROR_STOP=1 -f docs/sql/drchat_fase7e1b_layout_v3_PROPOSTA.sql
+psql -X -v ON_ERROR_STOP=1 -f tests/sql/editor-drchat-v3-assert.sql
+psql -X -v ON_ERROR_STOP=1 -f docs/sql/editor_visual_fase4d_queue_config_PROPOSTA.sql
 # Exercicio de rollback, depois que o layout V2 foi substituido por legado no teste.
 psql -X -v ON_ERROR_STOP=1 -f docs/sql/editor_visual_fase4d_queue_config_ROLLBACK_PROPOSTA.sql
 psql -X -v ON_ERROR_STOP=1 -f tests/sql/editor-queue-rollback-assert.sql

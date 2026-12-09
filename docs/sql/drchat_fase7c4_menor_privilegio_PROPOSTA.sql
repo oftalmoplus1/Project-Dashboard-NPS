@@ -42,6 +42,9 @@ GRANT SELECT(stream,checkpoint_at) ON drchat.sync_state TO drchat_dashboard_read
 -- Se RLS estiver desabilitada, esta policy fica inativa; a funcao filtra auth.uid().
 CREATE POLICY drchat_dashboard_reader_self ON auth.users FOR SELECT TO drchat_dashboard_reader
  USING (id=(SELECT auth.uid()));
+-- Restritiva impede que outra policy permissiva PUBLIC amplie a leitura deste papel.
+CREATE POLICY drchat_dashboard_reader_self_limit ON auth.users AS RESTRICTIVE FOR SELECT TO drchat_dashboard_reader
+ USING (id=(SELECT auth.uid()));
 CREATE POLICY drchat_dashboard_reader_select ON drchat.conversas FOR SELECT TO drchat_dashboard_reader USING (true);
 CREATE POLICY drchat_dashboard_reader_select ON drchat.equipes FOR SELECT TO drchat_dashboard_reader USING (true);
 CREATE POLICY drchat_dashboard_reader_select ON drchat.sync_state FOR SELECT TO drchat_dashboard_reader USING (true);

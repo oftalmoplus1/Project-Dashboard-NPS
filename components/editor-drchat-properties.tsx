@@ -79,6 +79,6 @@ export default function EditorDrchatProperties({block,onApply}:{
   </>}
   {error && <p role="alert" className={styles.error}>{error}</p>}
   <button type="button" className={styles.secondaryButton} onClick={apply}>Aplicar configuração DrChat</button>
-  <p className={styles.warning}>Somente configuração de rascunho. Clique em Aplicar para enviar os filtros ao salvamento automático. Dados reais e publicação indisponíveis.</p>
+  <p className={styles.warning}>Somente configuração de rascunho. Clique em Aplicar para enviar os filtros ao salvamento automático. Dados reais somente na prévia administrativa habilitada; publicação bloqueada.</p>
  </>;
 }

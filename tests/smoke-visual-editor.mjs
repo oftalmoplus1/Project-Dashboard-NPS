@@ -204,6 +204,28 @@ try {
   name: 'dashboard_tools_access_token', value: 'visual-admin',
   domain: '127.0.0.1', path: '/', httpOnly: true, sameSite: 'Lax'
  }]);
+ await check('DrChat appears in the metadata catalog without querying operational data', async () => {
+  const before = unexpectedQueries;
+  assert.equal((await page.goto(origin + '/fontes')).status(), 200);
+  const card = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Atendimento Digital — DrChat', exact: true }) });
+  await card.waitFor();
+  assert.equal(await card.getByText('Consulta desabilitada', { exact: true }).count(), 1);
+  assert.equal(await card.getByText('Taxa de conclusão', { exact: true }).count(), 1);
+  assert.match(await card.innerText(), /Cobertura histórica incompleta/);
+  assert.equal(unexpectedQueries, before);
+  assert.equal(layoutWrites, 0);
+ });
+ await check('layout cannot persist DrChat before its renderer and contract are approved', async () => {
+  const response = await fetch(origin + '/api/editor/dashboards/' + draftId + '/layout', {
+   method: 'PUT', headers: { Cookie: 'dashboard_tools_access_token=visual-admin', 'Content-Type': 'application/json' },
+   body: JSON.stringify({ revision: 0, blocks: [{
+    id: 'local-drchat', kind: 'kpi', title: 'DrChat', x: 0, y: 0, w: 3, h: 2,
+    source: 'drchat_conversas', metric: 'iniciadas', chartOrientation: 'vertical', text: ''
+   }] }), signal: AbortSignal.timeout(10000),
+  });
+  assert.equal(response.status, 400);
+  assert.equal(layoutWrites, 0);
+ });
  await check('published and unknown dashboard IDs stay inaccessible', async () => {
   assert.equal((await page.goto(origin + '/editor/dashboards/' + publishedId)).status(), 404);
   assert.equal((await page.goto(origin + '/editor/dashboards/00000000-0000-4000-8000-000000000077')).status(), 404);

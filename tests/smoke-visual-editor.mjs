@@ -16,6 +16,7 @@ const drafts = [
    topico_slug: 'call-center', topico_nome: 'Call Center', criado_em: '2026-11-24T12:00:00Z' }
 ];
 let catalogCalls = 0;
+let navigationTopicCalls = 0;
 let unexpectedQueries = 0;
 let layoutReads = 0;
 let layoutWrites = 0;
@@ -53,6 +54,15 @@ const upstream = createServer(async (req, res) => {
    app_metadata: { dashboard_role: 'manager' }, user_metadata: { dashboard_role: 'admin' }
   });
   return send(401, {});
+ }
+ // The existing AppShell loads authorized navigation topics on /fontes.
+ if (url.pathname === '/rest/v1/rpc/dashboard_catalogo_listar_topicos' && req.method === 'POST') {
+  if (token !== 'Bearer visual-admin') return send(403, {});
+  let raw = '';
+  for await (const chunk of req) raw += chunk;
+  if (raw !== '{}') { unexpectedQueries++; return send(400, {}); }
+  navigationTopicCalls++;
+  return send(200, []);
  }
  if (url.pathname === '/rest/v1/rpc/dashboard_catalogo_listar_personalizados') {
   if (token !== 'Bearer visual-admin') return send(403, {});
@@ -206,7 +216,14 @@ try {
  }]);
  await check('DrChat appears in the metadata catalog without querying operational data', async () => {
   const before = unexpectedQueries;
-  assert.equal((await page.goto(origin + '/fontes')).status(), 200);
+  const topicsBefore = navigationTopicCalls;
+  const [navigationResponse, topicsResponse] = await Promise.all([
+   page.goto(origin + '/fontes'),
+   page.waitForResponse(response => new URL(response.url()).pathname === '/api/catalogo/topicos')
+  ]);
+  assert.equal(navigationResponse.status(), 200);
+  assert.equal(topicsResponse.status(), 200);
+  assert.ok(navigationTopicCalls > topicsBefore, 'Only existing sidebar navigation lookup is allowed');
   const card = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Atendimento Digital — DrChat', exact: true }) });
   await card.waitFor();
   assert.equal(await card.getByText('Consulta desabilitada', { exact: true }).count(), 1);

@@ -10,11 +10,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'editor-drchat-settings-'));
 const compiler=createRequire(import.meta.url).resolve('typescript/lib/tsc.js');
-execFileSync(process.execPath,[compiler,'lib/editor-drchat-settings.ts','lib/editor-publication-eligibility.ts',
+execFileSync(process.execPath,[compiler,'lib/editor-drchat-settings.ts','lib/editor-publication-eligibility.ts','lib/editor-layout-v3-proposal.ts',
  '--target','ES2022','--module','commonjs','--strict','--skipLibCheck','--outDir',tmp],{cwd:root});
 const {default:lib}=await import(pathToFileURL(path.join(tmp,'editor-drchat-settings.js')).href);
 const {default:layout}=await import(pathToFileURL(path.join(tmp,'editor-layout-contract.js')).href);
 const {default:publication}=await import(pathToFileURL(path.join(tmp,'editor-publication-eligibility.js')).href);
+const {default:v3}=await import(pathToFileURL(path.join(tmp,'editor-layout-v3-proposal.js')).href);
 after(()=>fs.rmSync(tmp,{recursive:true,force:true}));
 const today='2026-12-09';
 const range={start:'2026-05-26',end:'2026-05-31'};
@@ -98,4 +99,21 @@ test('legacy V1/V2 still parse; proposed V3 cannot persist or publish yet',()=>{
  assert.equal(layout.parseEditorBlocks([v3]),null);
  assert.equal(publication.assessEditorPublication([v3],[{kind:'kpi',source:'drchat_conversas',dataMode:'historical_interval'}]).eligible,false);
  assert.deepEqual(publication.HOMOLOGATED_PUBLICATION_RENDERERS,[]);
+});
+
+test('proposed V3 parser normalizes mixed drafts without changing active API',()=>{
+ const old={id:'legacy',kind:'kpi',title:'Recebidas',x:0,y:0,w:3,h:2,source:'listar_filas',metric:'received',chartOrientation:'vertical',text:''};
+ const queue={...old,id:'queue',x:3,queueConfig:{selection:{mode:'all'},sortBy:'name',direction:'asc',limit:10}};
+ const drchat={...old,...grouped(),id:'drchat',x:6,source:'drchat_conversas'};
+ const input=[old,queue,drchat];
+ assert.deepEqual(v3.parseEditorDraftV3(input,today),input);
+ assert.equal(layout.parseEditorBlocks(input),null);
+ assert.equal(publication.assessEditorPublication(input).eligible,false);
+ for(const invalid of [
+  [old,{...drchat,x:1}], [old,{...drchat,id:'legacy'}],
+  [{...drchat,queueConfig:queue.queueConfig}],
+  [{...drchat,sql:'select 1'}], [{...drchat,source:'listar_filas'}],
+  [{...drchat,drchatConfig:null}], [{...drchat,metric:'agent_name'}],
+  [{...drchat,drchatConfig:{...drchat.drchatConfig,limit:100}}]
+ ]) assert.equal(v3.parseEditorDraftV3(invalid,today),null);
 });

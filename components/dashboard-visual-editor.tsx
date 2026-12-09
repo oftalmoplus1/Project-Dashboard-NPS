@@ -17,6 +17,9 @@ import { useEditorDraftAutosave } from './use-editor-draft-autosave';
 import { useEditorQueueSnapshot, type SnapshotPreviewState } from './use-editor-queue-snapshot';
 import EditorQueueSnapshotBlock from './editor-queue-snapshot-block';
 import { DEFAULT_QUEUE_SETTINGS, type QueueViewSettings, type QueueSortField, type QueueLimit } from '@/lib/editor-queue-settings';
+import EditorDrchatProperties from './editor-drchat-properties';
+import { parseDrchatComponentConfig } from '@/lib/editor-drchat-settings';
+import { localToday } from '@/lib/call-chart-data';
 import { assessEditorPublication } from '@/lib/editor-publication-eligibility';
 
 type DashboardInfo = { id: string; nome: string; topicoNome: string };
@@ -52,11 +55,18 @@ const allowedMetrics: Record<Exclude<VisualSource, null>, ReadonlyArray<{ id: st
  relatorio_chamadas: [
   { id: 'quantidade_chamadas', label: 'Quantidade de chamadas' },
  ],
+ drchat_conversas: [
+  {id:'iniciadas',label:'Conversas iniciadas'}, {id:'concluidas',label:'Conversas concluídas'},
+  {id:'pendentes',label:'Conversas pendentes'}, {id:'em_andamento',label:'Conversas em andamento'},
+  {id:'outras',label:'Outras situações'}, {id:'taxa_conclusao_pct',label:'Taxa de conclusão'},
+  {id:'tme_media_seg',label:'TME'}, {id:'tma_media_seg',label:'TMA'}, {id:'resposta_media_seg',label:'Tempo médio de primeira resposta'},
+ ],
 };
 
 const sourceNames: Record<Exclude<VisualSource, null>, string> = {
  listar_filas: 'Filas (última coleta)',
  relatorio_chamadas: 'Relatório de chamadas',
+ drchat_conversas: 'Atendimento Digital — DrChat',
 };
 
 const MAX_UNDO = 50;
@@ -89,7 +99,7 @@ function BlockContent({ block, snapshot }: { block: VisualBlock; snapshot: Snaps
 /**
  * Fase 3B: config drafts only. Server confirms every save and never publishes.
  */
-export default function DashboardVisualEditor({ dashboard }: { dashboard: DashboardInfo }) {
+export default function DashboardVisualEditor({ dashboard, drchatEnabled }: { dashboard: DashboardInfo; drchatEnabled:boolean }) {
  const [blocks, setBlocks] = useState<VisualBlock[]>([]);
  const [past, setPast] = useState<VisualBlock[][]>([]);
  const [future, setFuture] = useState<VisualBlock[][]>([]);
@@ -110,7 +120,7 @@ export default function DashboardVisualEditor({ dashboard }: { dashboard: Dashbo
   setFuture([]);
   setSelectedId(null);
   nextLocalId.current = 0;
- });
+ },drchatEnabled);
  const selected = useMemo(() => blocks.find(block => block.id === selectedId) ?? null, [blocks, selectedId]);
  // This is a diagnostic only; the authenticated server must revalidate before publication.
  const publicationAssessment = useMemo(() => assessEditorPublication(blocks), [blocks]);
@@ -242,6 +252,19 @@ export default function DashboardVisualEditor({ dashboard }: { dashboard: Dashbo
  function changeSelected(changes: Parameters<typeof setVisualBlock>[2]) {
   if (!selected || !autosave.editable) return;
   commit(setVisualBlock(blocksRef.current, selected.id, changes));
+ }
+
+ function changeSource(source:VisualSource) {
+  if (!selected) return;
+  if (source==='drchat_conversas') {
+   if (!drchatEnabled || !['kpi','table','bar'].includes(selected.kind)) return;
+   const config=parseDrchatComponentConfig({kind:selected.kind,metric:'iniciadas',drchatConfig:{
+    version:1,range:{start:'2026-05-26',end:'2026-05-26'},selection:{mode:'all'},
+    ...(selected.kind==='kpi'?{dimension:'total'}:{dimension:'equipe',sortBy:'metric',direction:'desc',limit:10}),
+   }},localToday(new Date()));
+   if (!config) {setFeedback('Período inicial DrChat indisponível.');return;}
+   changeSelected({source,metric:config.metric,queueConfig:undefined,drchatConfig:config.drchatConfig});
+  } else changeSelected({source,metric:'',queueConfig:undefined,drchatConfig:undefined});
  }
 
  function removeSelected() {
@@ -467,25 +490,25 @@ export default function DashboardVisualEditor({ dashboard }: { dashboard: Dashbo
       <div className={styles.control}>
        <label htmlFor="editor-source">Fonte candidata</label>
        <select id="editor-source" value={selected.source ?? ''}
-        onChange={event => changeSelected({
-         source: event.target.value ? event.target.value as Exclude<VisualSource, null> : null,
-         metric: '',
-         queueConfig: undefined,
-        })}>
+        onChange={event => changeSource(event.target.value ? event.target.value as Exclude<VisualSource,null> : null)}>
         <option value="">Não selecionada</option>
         <option value="listar_filas">listar_filas · última coleta</option>
         <option value="relatorio_chamadas">relatorio_chamadas · histórico</option>
+        {drchatEnabled && ['kpi','table','bar'].includes(selected.kind) && <option value="drchat_conversas">Atendimento Digital — DrChat</option>}
        </select>
       </div>
       <div className={styles.control}>
        <label htmlFor="editor-metric">Indicador candidato</label>
        <select id="editor-metric" value={selected.metric} disabled={!selected.source}
         onChange={event => changeSelected({ metric: event.target.value })}>
-        <option value="">{selected.source === 'listar_filas'
-         ? 'As três métricas (última coleta)' : 'Escolha um indicador'}</option>
+        {selected.source!=='drchat_conversas' && <option value="">{selected.source === 'listar_filas'
+         ? 'As três métricas (última coleta)' : 'Escolha um indicador'}</option>}
         {selectedMetrics.map(metric => <option key={metric.id} value={metric.id} disabled={metric.disabled}>{metric.label}</option>)}
        </select>
       </div>
+      {selected.source==='drchat_conversas' && selected.drchatConfig && <EditorDrchatProperties
+       key={selected.id+JSON.stringify(selected.drchatConfig)} block={selected}
+       onApply={drchatConfig=>changeSelected({drchatConfig})}/>}
       {selected.source === 'listar_filas' && ['kpi','table','bar'].includes(selected.kind) && <>
        <div className={styles.control}>
         <label htmlFor="editor-queue-selection">Filas do componente</label>

@@ -40,3 +40,35 @@ GRANT SELECT,INSERT,UPDATE ON drchat.conversas TO service_role;
 CREATE POLICY fixture_service ON drchat.conversas FOR ALL TO service_role USING(true) WITH CHECK(true);
 
 \ir ../../docs/sql/drchat_fase7c4_menor_privilegio_PROPOSTA.sql
+
+-- Diagnostico explicito da identidade da fixture compartilhada, sem alterar RBAC.
+BEGIN;
+DO $fixture_identity$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM auth.users WHERE id='00000000-0000-4000-8000-000000000001'
+  AND raw_app_meta_data->>'dashboard_role'='admin')
+ THEN RAISE EXCEPTION 'Fixture do editor nao preservou o admin sintetico'; END IF;
+END
+$fixture_identity$;
+SET LOCAL ROLE drchat_dashboard_reader;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
+DO $fixture_identity$
+BEGIN
+ IF auth.uid() IS DISTINCT FROM '00000000-0000-4000-8000-000000000001'::uuid
+ THEN RAISE EXCEPTION 'Fixture auth.uid nao reconhece JWT simulado'; END IF;
+ IF (SELECT count(id) FROM auth.users)<>1
+ OR NOT EXISTS(SELECT 1 FROM auth.users WHERE id=auth.uid() AND raw_app_meta_data->>'dashboard_role'='admin')
+ THEN RAISE EXCEPTION 'Fixture compartilhada diverge na RLS de auth.users'; END IF;
+END
+$fixture_identity$;
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
+DO $fixture_identity$
+BEGIN
+ IF (public.dashboard_drchat_indicadores_diagnostico('2026-05-26','2026-05-26','total')->'total'->>'iniciadas')::int IS DISTINCT FROM 5
+ THEN RAISE EXCEPTION 'Fixture nao confirma a RPC de indicadores'; END IF;
+END
+$fixture_identity$;
+ROLLBACK;
+SELECT 'DRCHAT_FIXTURE_IDENTITY_PASSED' AS resultado;

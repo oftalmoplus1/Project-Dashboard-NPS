@@ -11,16 +11,16 @@ import 'server-only';
 type Candidate = {
  id: string;
  nome: string;
- unidade: 'contagem' | 'duracao';
+ unidade: 'contagem' | 'duracao' | 'percentual';
  situacao: 'em_analise';
  observacao: string;
 };
 type Dimension = { id: string; nome: string };
 export type EditorSource = {
- id: 'listar_filas' | 'relatorio_chamadas';
+ id: 'listar_filas' | 'relatorio_chamadas' | 'drchat_conversas';
  nome: string;
  origem: string;
- natureza: 'fotografia_atual' | 'historico_de_eventos';
+ natureza: 'fotografia_atual' | 'historico_de_eventos' | 'coorte_criacao_estado_atual';
  descricao: string;
  politicaTemporal: string;
  referenciaTemporal: string;
@@ -80,6 +80,39 @@ const rows: readonly EditorSource[] = [
    'Não expor registros, identificadores telefônicos ou nomes de agentes.',
    'Campos src, dst, agent_name e dstchannel estão fora desta lista.',
    'ta e tet ainda precisam de homologação da semântica antes de qualquer KPI.'
+  ]
+ },
+ {
+  id: 'drchat_conversas',
+  nome: 'Atendimento Digital — DrChat',
+  origem: 'drchat.conversas',
+  natureza: 'coorte_criacao_estado_atual',
+  descricao: 'Indicadores agregados das conversas sincronizadas. Prévia administrativa em homologação; resultados provisórios.',
+  politicaTemporal: 'Intervalo fixo de datas encerradas, desde 26/05/2026, até 366 dias inclusivos. Estado atual das conversas iniciadas no período, não histórico de transições.',
+  referenciaTemporal: 'created_at (data de criação); status atual, não status na data consultada',
+  fuso: 'America/Sao_Paulo',
+  consultasHabilitadas: false,
+  indicadoresCandidatos: [
+   { id: 'iniciadas', nome: 'Conversas iniciadas', unidade: 'contagem', situacao: 'em_analise', observacao: 'Contagem observada de conversas sincronizadas na coorte.' },
+   { id: 'concluidas', nome: 'Conversas concluídas', unidade: 'contagem', situacao: 'em_analise', observacao: 'Estado atual concluído entre as conversas da coorte.' },
+   { id: 'pendentes', nome: 'Conversas pendentes', unidade: 'contagem', situacao: 'em_analise', observacao: 'Estado atual pendente.' },
+   { id: 'em_andamento', nome: 'Conversas em andamento', unidade: 'contagem', situacao: 'em_analise', observacao: 'Estado atual em andamento.' },
+   { id: 'outras', nome: 'Outras situações', unidade: 'contagem', situacao: 'em_analise', observacao: 'Estado ausente, múltiplo ou não reconhecido; mantém conciliação das contagens.' },
+   { id: 'taxa_conclusao_pct', nome: 'Taxa de conclusão', unidade: 'percentual', situacao: 'em_analise', observacao: 'Concluídas / iniciadas × 100; não aplicável quando o denominador é zero.' },
+   { id: 'tme_media_seg', nome: 'TME', unidade: 'duracao', situacao: 'em_analise', observacao: 'Média dos tempos de espera válidos, em segundos; preservar amostra e soma; fórmula ainda em homologação.' },
+   { id: 'tma_media_seg', nome: 'TMA', unidade: 'duracao', situacao: 'em_analise', observacao: 'Média das durações válidas de conversas concluídas, em segundos; não equivale necessariamente a atendimento humano efetivo.' },
+   { id: 'resposta_media_seg', nome: 'Tempo médio de primeira resposta', unidade: 'duracao', situacao: 'em_analise', observacao: 'Primeira resposta menos criação, em segundos, para observações válidas; não identifica necessariamente resposta humana.' }
+  ],
+  dimensoesCandidatas: [
+   { id: 'equipe', nome: 'Equipe' },
+   { id: 'plataforma', nome: 'Plataforma' },
+   { id: 'origem', nome: 'Origem da conversa' }
+  ],
+  avisos: [
+   'Cobertura histórica incompleta; ausência de registros não comprova zero operacional.',
+   'Fórmulas de duração ainda não conciliadas com o relatório DrChat. Valores ausentes permanecem não aplicáveis.',
+   'Consulta pelo Editor Visual e publicação desabilitadas. Autenticação HTTP real ainda em homologação.',
+   'Canal nominal, atendente e classificação humano versus automatizado estão fora deste incremento.'
   ]
  }
 ];

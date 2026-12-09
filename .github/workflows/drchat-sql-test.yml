@@ -1,0 +1,52 @@
+name: DrChat - validacao SQL isolada
+on:
+  push:
+    branches:
+      - docs/drchat-fase7a
+    paths:
+      - 'docs/sql/drchat_fase7c1_indicadores_diagnostico_PROPOSTA.sql'
+      - 'tests/sql/drchat-7c1-indicadores-assert.sql'
+      - '.github/workflows/drchat-sql-test.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'docs/sql/drchat_fase7c1_indicadores_diagnostico_PROPOSTA.sql'
+      - 'tests/sql/drchat-7c1-indicadores-assert.sql'
+      - '.github/workflows/drchat-sql-test.yml'
+permissions:
+  contents: read
+jobs:
+  validar-drchat:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:15.8
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-postgres-only
+          POSTGRES_DB: drchat_7c_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d drchat_7c_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGDATABASE: drchat_7c_test
+      PGPASSWORD: ci-postgres-only
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preparar cliente PostgreSQL
+        run: |
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql-client
+          fi
+      - name: Testar RPC e autorizacao com fixtures sinteticas
+        run: psql -X -v ON_ERROR_STOP=1 -f tests/sql/drchat-7c1-indicadores-assert.sql

@@ -18,6 +18,8 @@ import { useEditorQueueSnapshot, type SnapshotPreviewState } from './use-editor-
 import EditorQueueSnapshotBlock from './editor-queue-snapshot-block';
 import { DEFAULT_QUEUE_SETTINGS, type QueueViewSettings, type QueueSortField, type QueueLimit } from '@/lib/editor-queue-settings';
 import EditorDrchatProperties from './editor-drchat-properties';
+import EditorDrchatBlock from './editor-drchat-block';
+import {useEditorDrchatPreview,type DrchatPreviewState} from './use-editor-drchat-preview';
 import { parseDrchatComponentConfig } from '@/lib/editor-drchat-settings';
 import { localToday } from '@/lib/call-chart-data';
 import { assessEditorPublication } from '@/lib/editor-publication-eligibility';
@@ -76,13 +78,14 @@ function unchanged(a: readonly VisualBlock[], b: readonly VisualBlock[]) {
  return JSON.stringify(a) === JSON.stringify(b);
 }
 
-function BlockContent({ block, snapshot }: { block: VisualBlock; snapshot: SnapshotPreviewState }) {
+function BlockContent({ block, snapshot, drchat }: { block: VisualBlock; snapshot: SnapshotPreviewState; drchat:DrchatPreviewState }) {
  const Icon = icons[block.kind];
  if (block.kind === 'text') {
   return <p className={styles.textContent}>
    {block.text.trim() || 'Selecione este bloco para escrever uma anotação no painel de propriedades.'}
   </p>;
  }
+ if (block.source==='drchat_conversas') return <EditorDrchatBlock block={block} state={drchat}/>;
  if (block.source === 'listar_filas') {
   if (block.metric && !['received','answered','abandoned'].includes(block.metric)) {
    return <p className={styles.snapshotMessage}>Indicador legado sem prévia nesta fase. Selecione as três métricas, recebidas ou atendidas.</p>;
@@ -99,7 +102,7 @@ function BlockContent({ block, snapshot }: { block: VisualBlock; snapshot: Snaps
 /**
  * Fase 3B: config drafts only. Server confirms every save and never publishes.
  */
-export default function DashboardVisualEditor({ dashboard, drchatEnabled }: { dashboard: DashboardInfo; drchatEnabled:boolean }) {
+export default function DashboardVisualEditor({ dashboard, drchatEnabled, drchatPreviewEnabled }: { dashboard: DashboardInfo; drchatEnabled:boolean;drchatPreviewEnabled:boolean }) {
  const [blocks, setBlocks] = useState<VisualBlock[]>([]);
  const [past, setPast] = useState<VisualBlock[][]>([]);
  const [future, setFuture] = useState<VisualBlock[][]>([]);
@@ -128,6 +131,8 @@ export default function DashboardVisualEditor({ dashboard, drchatEnabled }: { da
   block.source === 'listar_filas' && ['kpi','table','bar'].includes(block.kind)
   && (block.metric === '' || ['received','answered','abandoned'].includes(block.metric)));
  const queueSnapshot = useEditorQueueSnapshot(snapshotEnabled);
+ const [drchatRefresh,setDrchatRefresh]=useState(0);
+ const drchatState=useEditorDrchatPreview(blocks,drchatEnabled&&drchatPreviewEnabled&&preview&&autosave.status!=='loading'&&autosave.status!=='error'&&autosave.status!=='conflict',drchatRefresh);
 
  useEffect(() => {
   if (!autosave.dirty && autosave.status !== 'saving') return;
@@ -336,8 +341,9 @@ export default function DashboardVisualEditor({ dashboard, drchatEnabled }: { da
      aria-label="Desfazer"><Undo2 size={17}/> <span>Desfazer</span></button>
     <button type="button" className={styles.secondaryButton} onClick={replay} disabled={!autosave.editable || !future.length}
      aria-label="Refazer"><Redo2 size={17}/> <span>Refazer</span></button>
-    <button type="button" className={styles.secondaryButton} onClick={() => setPreview(value => !value)}
+    <button type="button" className={styles.secondaryButton} onClick={() => {setPreview(value=>!value);setDrchatRefresh(value=>value+1);}}
      aria-pressed={preview}><Eye size={17}/> <span>{preview ? 'Voltar à edição' : 'Pré-visualizar'}</span></button>
+    {preview&&drchatPreviewEnabled&&blocks.some(b=>b.source==='drchat_conversas')&&<button type="button" className={styles.secondaryButton} onClick={()=>setDrchatRefresh(v=>v+1)}>Atualizar prévia DrChat</button>}
     <button type="button" disabled={!autosave.editable || !autosave.dirty || autosave.status === 'saving'}
      title="Solicitar gravação imediata do rascunho" onClick={autosave.saveNow}
      className={styles.secondaryButton}><Save size={16}/> Salvar agora</button>
@@ -351,7 +357,7 @@ export default function DashboardVisualEditor({ dashboard, drchatEnabled }: { da
     ? 'Consultando layout salvo...'
     : autosave.status === 'saving' ? 'Salvando alterações no Supabase...'
     : autosave.status === 'ready' ? (autosave.dirty ? 'Alterações pendentes de gravação.' : 'Sem alterações pendentes.')
-    : autosave.message} A prévia da última coleta de listar_filas está disponível para administradores. Histórico por período e publicação continuam desabilitados.</span>
+    : autosave.message} A prévia da última coleta de listar_filas está disponível para administradores. Histórico DrChat apenas em prévia administrativa autorizada; publicação desabilitada.</span>
    {(autosave.status === 'error' || autosave.status === 'conflict') && <button type="button"
     className={styles.reloadButton} onClick={() => {
      if (window.confirm('Recarregar o layout do servidor? Alterações não confirmadas nesta aba serão descartadas.')) {
@@ -450,7 +456,7 @@ export default function DashboardVisualEditor({ dashboard, drchatEnabled }: { da
          <strong>{block.title || 'Sem título'}</strong>
          {!preview && <span className={styles.blockType}>{VISUAL_COMPONENTS.find(item => item.kind === block.kind)?.label}</span>}
         </div>
-        <BlockContent block={block} snapshot={queueSnapshot}/>
+        <BlockContent block={block} snapshot={queueSnapshot} drchat={drchatState(block)}/>
         {!preview && active && autosave.editable && <button type="button"
          className={styles.resizeHandle}
          title="Arraste para redimensionar" aria-label={'Redimensionar ' + block.title}

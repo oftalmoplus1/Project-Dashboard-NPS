@@ -1,0 +1,17 @@
+# DrChat — Fase 7C.3: pós-instalação das RPCs
+
+Data: 09/12/2026. Evidência: CSV pós-instalação (11 linhas), enviado pelo administrador.
+
+## Resultado
+- As duas funções existem, retornam jsonb, são STABLE, documentadas e têm search_path vazio. A implementação privada é SECURITY DEFINER; o wrapper público é SECURITY INVOKER.
+- EXECUTE efetivo: authenticated sim; anon, PUBLIC e service_role não. O grant de authenticated não demonstra que o controle interno de administrador funciona no ambiente real.
+- drchat.conversas, equipes e sync_state têm RLS habilitado, FORCE RLS desabilitado, sem SELECT direto para anon/authenticated; service_role tem SELECT. PKs: id, id e stream, respectivamente. Uma empresa, nenhum identificador empresarial vazio.
+- Ambas as funções pertencem a supabase_admin, superusuário com BYPASSRLS. Na privada, isso implica execução com privilégios muito superiores ao necessário. Não é evidência de exploração ou vazamento, mas é um risco de defesa em profundidade. O wrapper invoker não assume os privilégios do owner.
+- Um administrador e zero gestores com dashboard_role=manager na consulta. Não afirmar que existam usuários reais para testar todos os papéis.
+- Referência independente de 26 a 31/05/2026: 1199 iniciadas e concluídas; pendentes, em andamento e outras = 0. TME 391 observações, soma 17424754 segundos, média 44564,588235 s; TMA 1199 observações, soma 88256808 s, média 73608,680567 s; primeira resposta 395 observações, soma 17774859,66651 s, média 44999,644725 s. Não confundir com chamada real da RPC ou com indicadores definitivos.
+- Checkpoint histórico 05/06/2026 12:55 UTC (09:55 BRT), lease ocupada no snapshot, incremental/piloto sem checkpoint. Lease ocupada isoladamente não comprova falha. Cobertura temporal 5,29% da janela planejada, não cobertura de registros.
+
+## Decisão recomendada: 7C.4 — menor privilégio e homologação funcional
+Antes da integração à aplicação, projetar e testar em PostgreSQL descartável um proprietário dedicado NOLOGIN, NOSUPERUSER, NOBYPASSRLS, sem associação aos papéis de clientes, com apenas USAGE e SELECT/EXECUTE estritamente necessários (inclusive leitura limitada de auth.users para papel atual). Como as tabelas têm RLS, testar políticas de SELECT específicas para o papel interno, sem ampliar acesso de anon/authenticated; não remover RLS, não conceder BYPASSRLS como atalho. Confirmar papéis, ownership, políticas existentes, direitos de criação e transferência no schema privado, dependências e rollback antes de propor SQL de produção. Avaliar impacto sobre o Auth e evitar mudanças em seus papéis, grants e políticas sem necessidade; confirmar que o acesso mínimo requerido funciona no self-hosted. Manter controle de sessão, papel atual, empresa única e agregação estática. Nenhuma alteração de ownership, grants ou política foi executada nesta etapa.
+
+Após endurecimento, comparar RPC com referência independente na mesma transação/snapshot, testar rejeição de ausência de sessão, não administrador, anon e escopo inválido; usar identidades sintéticas em CI e sessão real de administrador na homologação HTTP, sem compartilhar tokens/credenciais. Se não houver gestor real, teste sintético não substitui validação daquele perfil em produção. Medir latência e conferir retorno sem dados individuais. Preservar publicação desabilitada, cobertura e durações não homologadas até conclusão e conciliação histórico/incremental. Somente então iniciar 7D com API administrativa de leitura; nenhum merge ou publicação operacional automática.

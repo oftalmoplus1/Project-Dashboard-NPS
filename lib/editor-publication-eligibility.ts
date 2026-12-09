@@ -1,4 +1,5 @@
-import { parseEditorBlocks } from './editor-layout-contract';
+import { parseEditorDraftV3 } from './editor-layout-v3-proposal';
+import { localToday } from './call-chart-data';
 import type { VisualKind, VisualSource } from './editor-visual-layout';
 
 /**
@@ -24,6 +25,7 @@ export type PublicationIssueCode =
  | 'SOURCE_REQUIRED'
  | 'KIND_NOT_HOMOLOGATED'
  | 'METRIC_NOT_HOMOLOGATED'
+ | 'DRCHAT_PREVIEW_ONLY'
  | 'HISTORICAL_SOURCE_NOT_HOMOLOGATED'
  | 'RENDERER_NOT_HOMOLOGATED';
 
@@ -65,7 +67,7 @@ export function assessEditorPublication(
  input: unknown,
  capabilities: readonly PublicationRenderer[] = HOMOLOGATED_PUBLICATION_RENDERERS,
 ): PublicationAssessment {
- const blocks = parseEditorBlocks(input);
+ const blocks = parseEditorDraftV3(input,localToday(new Date()));
  if (blocks === null) return {
   eligible: false, componentCount: 0, blockedComponents: 0,
   issues: [{ code: 'INVALID_LAYOUT', blockId: null, blockTitle: null,
@@ -100,6 +102,10 @@ export function assessEditorPublication(
    continue;
   }
 
+  if (block.source === 'drchat_conversas') {
+   add('DRCHAT_PREVIEW_ONLY','DrChat está em prévia administrativa: cobertura, durações, autorização real e leitura operacional ainda não homologadas.');
+   continue;
+  }
   if (block.source === 'relatorio_chamadas') {
    add('HISTORICAL_SOURCE_NOT_HOMOLOGATED',
     'A fonte histórica e o intervalo de datas ainda não foram homologados.');

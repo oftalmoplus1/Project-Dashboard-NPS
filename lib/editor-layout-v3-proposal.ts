@@ -5,11 +5,11 @@ import type { VisualBlock } from './editor-visual-layout';
 export type DrchatDraftBlock = Omit<VisualBlock,'source'|'metric'|'kind'|'queueConfig'> & {
  source:'drchat_conversas'; kind:'kpi'|'table'|'bar'; metric:DrchatMetric; drchatConfig:DrchatComponentSettings;
 };
-export type EditorDraftV3Block = VisualBlock | DrchatDraftBlock;
+export type EditorDraftV3Block = VisualBlock;
 const keys=['id','kind','title','x','y','w','h','source','metric','chartOrientation','text','drchatConfig'];
 
 /**
- * Proposed draft parser, not wired into the existing API or publication.
+ * Draft-only parser; never used to approve publication.
  * Reuse V1/V2 validation (including whole-document geometry and duplicate IDs)
  * on a neutral projection, then restore validated DrChat configuration.
  */
@@ -35,4 +35,12 @@ export function parseEditorDraftV3(value:unknown,today:string):EditorDraftV3Bloc
   if (!config) return block;
   return {...block,source:'drchat_conversas',kind:config.kind,metric:config.metric,drchatConfig:config.drchatConfig};
  });
+}
+
+export function parseEditorDraftSnapshot(value:unknown,today:string,enabled:boolean):{revision:number;blocks:VisualBlock[]}|null {
+ if (!value || typeof value!=='object' || Array.isArray(value)) return null;
+ const row=value as Record<string,unknown>;
+ if (!Number.isSafeInteger(row.revision) || (row.revision as number)<0) return null;
+ const blocks=enabled?parseEditorDraftV3(row.blocks,today):parseEditorBlocks(row.blocks);
+ return blocks===null?null:{revision:row.revision as number,blocks};
 }

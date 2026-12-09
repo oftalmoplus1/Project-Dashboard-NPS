@@ -16,6 +16,7 @@ const drafts = [
  { id: publishedId, nome: 'Dashboard publicado', descricao: '', estado: 'publicado',
    topico_slug: 'call-center', topico_nome: 'Call Center', criado_em: '2026-11-24T12:00:00Z' }
 ];
+let teamCalls = 0;
 let drchatCalls = 0;
 let drchatFailure = false;
 let catalogCalls = 0;
@@ -90,6 +91,12 @@ const upstream = createServer(async (req, res) => {
   savedBlocks = jsonbRoundTrip(body.p_blocos);
   layoutWrites++;
   return send(200, [{ revisao: savedRevision, blocos: savedBlocks }]);
+ }
+ if (url.pathname === '/rest/v1/rpc/dashboard_drchat_equipes_administrativas' && req.method==='POST') {
+  if(token!=='Bearer visual-admin'||!drchatEnabled)return send(403,{code:'42501'});
+  let raw='';for await(const chunk of req)raw+=chunk;
+  if(raw!=='{}'){unexpectedQueries++;return send(400,{code:'22023'});}
+  teamCalls++;return send(200,[{id:'team-a',nome:'Equipe A'},{id:'team-b',nome:'Equipe B'},{id:'team-zero',nome:'Equipe sem movimento'}]);
  }
  if (url.pathname === '/rest/v1/rpc/dashboard_drchat_indicadores_diagnostico' && req.method==='POST') {
   if(token!=='Bearer visual-admin'||!drchatEnabled)return send(403,{code:'42501'});
@@ -491,7 +498,11 @@ try {
   await page.getByLabel('Data final DrChat').fill('2026-05-31');
   await page.getByLabel('Indicador candidato').selectOption('tma_media_seg');
   await page.getByLabel('Equipes DrChat').selectOption('selected');
-  await page.getByLabel('IDs das equipes (um por linha)').fill('team-a\nteam-b');
+  const teams=page.getByRole('group',{name:'Equipes DrChat selecionadas'});
+  await teams.getByRole('checkbox',{name:'Equipe A',exact:true}).check();
+  await teams.getByRole('checkbox',{name:'Equipe B',exact:true}).check();
+  assert.equal(await teams.getByRole('checkbox',{name:'Equipe sem movimento'}).count(),1);
+  assert.ok(teamCalls>0);
   await page.getByLabel('Agrupamento DrChat').selectOption('origem');
   await page.getByLabel('Quantidade DrChat').selectOption('20');
   await page.getByRole('button',{name:'Aplicar configuração DrChat'}).click();

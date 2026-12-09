@@ -50,7 +50,7 @@ function Bars({view,horizontal}:{view:DrchatView;horizontal:boolean}){
 export default function EditorDrchatBlock({block,state}:{block:VisualBlock;state:DrchatPreviewState}){
  if(state.status==='idle')return <p className={styles.snapshotMessage}>DrChat · Configuração salva como rascunho. Prévia real somente quando autorizada e habilitada.</p>;
  if(state.status==='loading')return <p role="status" className={styles.snapshotMessage}>Consultando indicadores provisórios DrChat...</p>;
- if(state.status==='error')return <p role="alert" className={styles.snapshotError}>Prévia DrChat indisponível. Nenhum valor anterior será exibido.</p>;
+ if(state.status!=='ready')return <p role="alert" className={styles.snapshotError}>Prévia DrChat indisponível. Nenhum valor anterior será exibido.</p>;
  let view:DrchatView;
  try{view=buildDrchatView(block,state.data,localToday(new Date()));}catch{return <p role="alert" className={styles.snapshotError}>Dados DrChat inconsistentes.</p>;}
  return <div className={styles.snapshotContainer} data-testid="editor-drchat-preview">

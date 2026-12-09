@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'editor-drchat-settings-'));
 const compiler=createRequire(import.meta.url).resolve('typescript/lib/tsc.js');
-execFileSync(process.execPath,[compiler,'lib/editor-drchat-settings.ts','lib/editor-publication-eligibility.ts','lib/editor-layout-v3-proposal.ts','lib/editor-drchat-view.ts','lib/editor-drchat-template.ts',
+execFileSync(process.execPath,[compiler,'lib/editor-drchat-settings.ts','lib/editor-publication-eligibility.ts','lib/editor-layout-v3-proposal.ts','lib/editor-drchat-view.ts','lib/editor-drchat-template.ts','lib/drchat-team-directory.ts',
  '--target','ES2022','--module','commonjs','--strict','--skipLibCheck','--outDir',tmp],{cwd:root});
 const {default:lib}=await import(pathToFileURL(path.join(tmp,'editor-drchat-settings.js')).href);
 const {default:layout}=await import(pathToFileURL(path.join(tmp,'editor-layout-contract.js')).href);
@@ -18,6 +18,7 @@ const {default:publication}=await import(pathToFileURL(path.join(tmp,'editor-pub
 const {default:v3}=await import(pathToFileURL(path.join(tmp,'editor-layout-v3-proposal.js')).href);
 const {default:view}=await import(pathToFileURL(path.join(tmp,'editor-drchat-view.js')).href);
 const {default:template}=await import(pathToFileURL(path.join(tmp,'editor-drchat-template.js')).href);
+const {default:directory}=await import(pathToFileURL(path.join(tmp,'drchat-team-directory.js')).href);
 after(()=>fs.rmSync(tmp,{recursive:true,force:true}));
 const today='2026-12-09';
 const range={start:'2026-05-26',end:'2026-05-31'};
@@ -173,4 +174,9 @@ test('empty template has 12 valid blocks, nine KPIs, four unique queries, never 
  assert.equal(assessment.eligible,false);
  assert.equal(assessment.issues.filter(i=>i.code==='DRCHAT_PREVIEW_ONLY').length,12);
  assert.equal(template.buildDrchatDashboardTemplate(today,today,today,'drchat-demo'),null);
+});
+
+test('team directory fails closed on duplicates, extra fields, empty names and invalid identifiers',()=>{
+ assert.deepEqual(directory.parseDrchatTeams([{id:'b',nome:'Equipe B'},{id:'a',nome:'Equipe A'}]).map(t=>t.id),['a','b']);
+ for(const bad of [null,{},[{id:'x',nome:''}],[{id:' x',nome:'Equipe'}],[{id:'x',nome:'A'},{id:'x',nome:'B'}],[{id:'x',nome:'Equipe',company_id:'x'}]])assert.throws(()=>directory.parseDrchatTeams(bad));
 });

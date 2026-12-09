@@ -5,8 +5,8 @@ WITH alvo(assinatura,esperado,definer) AS (VALUES
  ('public.dashboard_editor_layout_salvar(uuid,bigint,jsonb)','305f4e1f1d2bf137479082ade7ffb361',false),
  ('dashboard_private.drchat_equipes_administrativas()','3cf9b7c3fd4b1a23d1cc51f664ca0840',true),
  ('public.dashboard_drchat_equipes_administrativas()','819da69191c4249af5989868b9eb375a',false),
- ('dashboard_private.drchat_indicadores_diagnostico(date,date,text,text[])','0d97edf90c83e10adb45ad30df93aa5a',true),
- ('public.dashboard_drchat_indicadores_diagnostico(date,date,text,text[])','6b4a530545905a5acf0deb9a349b1022',false)
+ ('dashboard_private.drchat_indicadores_diagnostico(date,date,text,text[])','4780c79ec206422f7ffb1a8fba91cb1b',true),
+ ('public.dashboard_drchat_indicadores_diagnostico(date,date,text,text[])','d21be11ba5dfe85ae7c14becd7c8f929',false)
 ), funcs AS (
  SELECT a.*,p.oid,p.proowner,p.prosecdef,p.proconfig,p.proacl,md5(replace(p.prosrc,E'\r\n',E'\n')) hash
  FROM alvo a LEFT JOIN pg_proc p ON p.oid=to_regprocedure(a.assinatura)

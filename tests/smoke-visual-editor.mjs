@@ -16,6 +16,8 @@ const drafts = [
  { id: publishedId, nome: 'Dashboard publicado', descricao: '', estado: 'publicado',
    topico_slug: 'call-center', topico_nome: 'Call Center', criado_em: '2026-11-24T12:00:00Z' }
 ];
+let drchatCalls = 0;
+let drchatFailure = false;
 let catalogCalls = 0;
 let navigationTopicCalls = 0;
 let unexpectedQueries = 0;
@@ -89,6 +91,25 @@ const upstream = createServer(async (req, res) => {
   layoutWrites++;
   return send(200, [{ revisao: savedRevision, blocos: savedBlocks }]);
  }
+ if (url.pathname === '/rest/v1/rpc/dashboard_drchat_indicadores_diagnostico' && req.method==='POST') {
+  if(token!=='Bearer visual-admin'||!drchatEnabled)return send(403,{code:'42501'});
+  let raw='';for await(const chunk of req)raw+=chunk;
+  const q=JSON.parse(raw);
+  drchatCalls++;
+  if(drchatFailure)return send(503,{});
+  const metrics={iniciadas:2,concluidas:1,pendentes:1,em_andamento:0,outras:0,taxa_conclusao_pct:50,
+   tme_n:1,tme_soma_seg:0,tme_media_seg:0,tma_n:1,tma_soma_seg:93600,tma_media_seg:93600,
+   resposta_n:0,resposta_soma_seg:null,resposta_media_seg:null};
+  const key={equipe:'equipe:team-a',plataforma:'whatsapp',origem:'contato'}[q.p_dimensao];
+  if(!['total','equipe','plataforma','origem'].includes(q.p_dimensao)||q.p_inicio!=='2026-05-26'||q.p_fim!=='2026-05-31'){
+   unexpectedQueries++;return send(400,{code:'22023'});
+  }
+  return send(200,{versao:1,finalidade:'diagnostico_administrativo',publicacao_permitida:false,cobertura_homologada:false,
+   duracoes_homologadas:false,aviso:'Contagens observadas; ausencia de registros nao comprova zero operacional.',
+   inicio:q.p_inicio,fim:q.p_fim,fuso:'America/Sao_Paulo',referencia_temporal:'created_at',situacao:'estado_atual',
+   consultado_em:new Date().toISOString(),checkpoint_historico:'2026-06-15T10:55:00+00:00',checkpoint_incremental:null,
+   dimensao:q.p_dimensao,total:metrics,grupos:key?[{chave:key,nome:'Grupo sintético',metricas:metrics}]:[]});
+ }
  if (url.pathname === '/rest/v1/rpc/dashboard_ligsim_filas_ativas') {
   if (token !== 'Bearer visual-admin') return send(403, { code:'42501' });
   snapshotCalls++;
@@ -119,6 +140,7 @@ const app = spawn(process.execPath,
   SUPABASE_URL: `http://127.0.0.1:${upstream.address().port}`,
   SUPABASE_PUBLISHABLE_KEY: 'visual-test-only', APP_ORIGIN: origin,
   DRCHAT_DRAFT_V3_ENABLED:drchatEnabled?'true':'false',
+  DRCHAT_ADMIN_PREVIEW_ENABLED:drchatEnabled?'true':'false',
  }, stdio: ['ignore', 'pipe', 'pipe'] }
 );
 let logs = '';
@@ -515,6 +537,42 @@ try {
   assert.equal(await page.getByRole('button', { name: /^Cartão KPI/ }).isDisabled(), true);
   assert.equal(await page.getByRole('button', { name: 'Salvar agora' }).isDisabled(), true);
   assert.equal(await page.getByRole('button', { name: 'Recarregar do servidor' }).count(), 1);
+ });
+ await check('DrChat template preview deduplicates requests, shows average tooltip and clears stale results',async()=>{
+  if(!drchatEnabled){assert.equal(drchatCalls,0);return;}
+  // Only the test fixture is reset to a new, empty draft.
+  savedBlocks=[];savedRevision++;
+  await page.reload();
+  await page.getByRole('button',{name:'Adicionar modelo DrChat'}).click();
+  await page.getByRole('status').filter({hasText:/Sem alterações pendentes/i}).waitFor({timeout:15000});
+  assert.equal(savedBlocks.length,12);
+  assert.equal(drchatCalls,0,'configuration must not query data');
+  const before=layoutWrites;
+  const callsBefore=drchatCalls;
+  await page.getByRole('button',{name:'Pré-visualizar'}).click();
+  await page.waitForFunction(()=>document.querySelectorAll('[data-testid="editor-drchat-preview"]').length===12);
+  assert.equal(drchatCalls-callsBefore,4,'nine KPIs share total query');
+  assert.match(await page.getByTestId('editor-drchat-preview').nth(7).innerText(),/26:00:00/);
+  assert.match(await page.getByTestId('editor-drchat-preview').nth(8).innerText(),/N\/A/);
+  const line=page.getByTestId('drchat-average-line').first();
+  await line.focus();
+  assert.ok(await line.getAttribute('aria-label'));
+  assert.equal(await line.locator('g').evaluate(el=>getComputedStyle(el).opacity),'1');
+  const blocked=await fetch(origin+'/api/editor/dashboards/'+draftId+'/publish',{
+   method:'POST',headers:{Cookie:'dashboard_tools_access_token=visual-admin','Content-Type':'application/json'},
+   body:JSON.stringify({revision:savedRevision,publicationRevision:0})});
+  assert.equal(blocked.status,409);
+  assert.equal((await blocked.json()).issues[0].code,'DRCHAT_PREVIEW_ONLY');
+  drchatFailure=true;
+  await page.getByRole('button',{name:'Atualizar prévia DrChat'}).click();
+  await page.getByRole('alert').filter({hasText:/Nenhum valor anterior/}).first().waitFor();
+  await page.waitForFunction(()=>document.querySelectorAll('[data-testid="editor-drchat-preview"]').length===0);
+  drchatFailure=false;
+  await page.getByRole('button',{name:'Atualizar prévia DrChat'}).click();
+  await page.waitForFunction(()=>document.querySelectorAll('[data-testid="editor-drchat-preview"]').length===12);
+  await page.getByRole('button',{name:'Voltar à edição'}).click();
+  assert.equal(await page.getByTestId('editor-drchat-preview').count(),0);
+  assert.equal(layoutWrites,before);
  });
  await check('no browser errors or unapproved operational queries', async () => {
   assert.deepEqual(errors, []);

@@ -1,3 +1,4 @@
+import type { DrchatComponentSettings } from './editor-drchat-settings';
 import type { QueueViewSettings } from './editor-queue-settings';
 
 /**
@@ -11,7 +12,7 @@ export const EDITOR_MAX_BLOCKS = 40;
 export type VisualKind =
   | 'kpi' | 'line' | 'bar' | 'area' | 'pie' | 'donut' | 'table' | 'text';
 
-export type VisualSource = 'listar_filas' | 'relatorio_chamadas' | null;
+export type VisualSource = 'listar_filas' | 'relatorio_chamadas' | 'drchat_conversas' | null;
 export type VisualBlock = {
  id: string;
  kind: VisualKind;
@@ -26,6 +27,7 @@ export type VisualBlock = {
  text: string;
  /** Present only for V2 queue-configured blocks; legacy 11-field blocks remain valid. */
  queueConfig?: QueueViewSettings;
+ drchatConfig?: DrchatComponentSettings;
 };
 
 export const VISUAL_COMPONENTS: ReadonlyArray<{
@@ -131,7 +133,7 @@ export function resizeVisualBlock(
 
 export function setVisualBlock(
  current: readonly VisualBlock[], id: string, changes: Partial<Pick<VisualBlock,
- 'title' | 'source' | 'metric' | 'chartOrientation' | 'text' | 'queueConfig'>>
+ 'title' | 'source' | 'metric' | 'chartOrientation' | 'text' | 'queueConfig' | 'drchatConfig'>>
 ): VisualBlock[] {
  return current.map(block => {
   if (block.id !== id) return block;
@@ -143,6 +145,7 @@ export function setVisualBlock(
   // Never persist queue settings on nonqueue components.
   if (updated.source !== 'listar_filas' || !['kpi','table','bar'].includes(updated.kind)
     || updated.queueConfig === undefined) delete updated.queueConfig;
+  if (updated.source !== 'drchat_conversas' || updated.drchatConfig === undefined) delete updated.drchatConfig;
   return updated;
  });
 }

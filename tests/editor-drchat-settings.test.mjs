@@ -10,12 +10,14 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'editor-drchat-settings-'));
 const compiler=createRequire(import.meta.url).resolve('typescript/lib/tsc.js');
-execFileSync(process.execPath,[compiler,'lib/editor-drchat-settings.ts','lib/editor-publication-eligibility.ts','lib/editor-layout-v3-proposal.ts',
+execFileSync(process.execPath,[compiler,'lib/editor-drchat-settings.ts','lib/editor-publication-eligibility.ts','lib/editor-layout-v3-proposal.ts','lib/editor-drchat-view.ts','lib/editor-drchat-template.ts',
  '--target','ES2022','--module','commonjs','--strict','--skipLibCheck','--outDir',tmp],{cwd:root});
 const {default:lib}=await import(pathToFileURL(path.join(tmp,'editor-drchat-settings.js')).href);
 const {default:layout}=await import(pathToFileURL(path.join(tmp,'editor-layout-contract.js')).href);
 const {default:publication}=await import(pathToFileURL(path.join(tmp,'editor-publication-eligibility.js')).href);
 const {default:v3}=await import(pathToFileURL(path.join(tmp,'editor-layout-v3-proposal.js')).href);
+const {default:view}=await import(pathToFileURL(path.join(tmp,'editor-drchat-view.js')).href);
+const {default:template}=await import(pathToFileURL(path.join(tmp,'editor-drchat-template.js')).href);
 after(()=>fs.rmSync(tmp,{recursive:true,force:true}));
 const today='2026-12-09';
 const range={start:'2026-05-26',end:'2026-05-31'};
@@ -116,4 +118,59 @@ test('proposed V3 parser normalizes mixed drafts without changing active API',()
   [{...drchat,drchatConfig:null}], [{...drchat,metric:'agent_name'}],
   [{...drchat,drchatConfig:{...drchat.drchatConfig,limit:100}}]
  ]) assert.equal(v3.parseEditorDraftV3(invalid,today),null);
+});
+
+function syntheticMetrics(n,completed,waitN,waitSum){
+ return {iniciadas:n,concluidas:completed,pendentes:n-completed,em_andamento:0,outras:0,
+ taxa_conclusao_pct:n?100*completed/n:null,tme_n:waitN,tme_soma_seg:waitSum,tme_media_seg:waitN?waitSum/waitN:null,
+ tma_n:0,tma_soma_seg:null,tma_media_seg:null,resposta_n:0,resposta_soma_seg:null,resposta_media_seg:null};
+}
+function fixture(){
+ const groups=Array.from({length:7},(_,i)=>({chave:'equipe:'+i,nome:'Equipe '+i,metricas:syntheticMetrics(i+1,i,i===0?0:1,i===0?null:i*36000)}));
+ return {versao:1,finalidade:'diagnostico_administrativo',publicacao_permitida:false,cobertura_homologada:false,
+ duracoes_homologadas:false,aviso:'Contagens observadas; ausencia de registros nao comprova zero operacional.',
+ inicio:range.start,fim:range.end,fuso:'America/Sao_Paulo',referencia_temporal:'created_at',situacao:'estado_atual',
+ consultado_em:'2026-12-09T15:00:00Z',checkpoint_historico:null,checkpoint_incremental:null,dimensao:'equipe',
+ total:syntheticMetrics(28,21,6,756000),grupos:groups};
+}
+const draftBlock=(overrides={},extra={})=>({id:'test',title:'DrChat',x:0,y:0,w:6,h:4,source:'drchat_conversas',chartOrientation:'vertical',text:'',
+ ...grouped(overrides,{metric:'tme_media_seg'}),...extra});
+test('renderer keeps unbounded hours and distinguishes absent from zero',()=>{
+ assert.equal(view.formatDrchatMetric('tma_media_seg',93600),'26:00:00');
+ assert.equal(view.formatDrchatMetric('tme_media_seg',null),'N/A');
+ assert.equal(view.formatDrchatMetric('tme_media_seg',0),'00:00:00');
+ assert.equal(view.formatDrchatMetric('taxa_conclusao_pct',null),'N/A');
+ assert.equal(view.formatDrchatMetric('taxa_conclusao_pct',12.5),'12,5%');
+});
+test('weighted reference uses complete cohort and not top N; null always last',()=>{
+ const p=fixture(),d=view.buildDrchatView(draftBlock({limit:5}),p,today);
+ assert.equal(d.rows.length,5);assert.equal(d.groupCount,7);assert.equal(d.total,126000);assert.equal(d.reference,126000);
+ assert.equal(d.sample,6);assert.equal(d.rows[0].value,216000);
+ for(const direction of ['asc','desc']){
+  const all=view.buildDrchatView(draftBlock({limit:'all',direction}),p,today);
+  assert.equal(all.rows.at(-1).value,null);
+ }
+ const counts=view.buildDrchatView(draftBlock({limit:5},{metric:'iniciadas'}),p,today);
+ assert.equal(counts.total,28);assert.equal(counts.reference,4);
+ assert.equal(counts.rows.length,5);
+});
+test('invalid responses cannot display even partial figures; request keys share identical cohorts',()=>{
+ const p=fixture(),b=draftBlock();
+ for(const bad of [{...p,publicacao_permitida:true},{...p,total:{...p.total,iniciadas:999}},{...p,grupos:p.grupos.slice(1)},{...p,inicio:'2026-05-27'}]){
+  assert.throws(()=>view.buildDrchatView(b,bad,today));
+ }
+ const a=draftBlock({selection:{mode:'selected',ids:['b','a']}});
+ const c=draftBlock({selection:{mode:'selected',ids:['a','b']},limit:5},{metric:'iniciadas'});
+ assert.equal(view.drchatBlockQuery(a,today),view.drchatBlockQuery(c,today));
+});
+test('empty template has 12 valid blocks, nine KPIs, four unique queries, never publishable',()=>{
+ const result=template.buildDrchatDashboardTemplate(range.start,range.end,today,'drchat-demo');
+ assert.equal(result.length,12);
+ assert.equal(result.filter(b=>b.kind==='kpi').length,9);
+ assert.equal(new Set(result.map(b=>view.drchatBlockQuery(b,today))).size,4);
+ assert.deepEqual(v3.parseEditorDraftV3(result,today),result);
+ const assessment=publication.assessEditorPublication(result,[{kind:'kpi',source:'drchat_conversas',dataMode:'historical_interval'}]);
+ assert.equal(assessment.eligible,false);
+ assert.equal(assessment.issues.filter(i=>i.code==='DRCHAT_PREVIEW_ONLY').length,12);
+ assert.equal(template.buildDrchatDashboardTemplate(today,today,today,'drchat-demo'),null);
 });

@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 if (!process.env.PLAYWRIGHT_MODULE) throw new Error('Required PLAYWRIGHT_MODULE');
 const { chromium } = await import(pathToFileURL(process.env.PLAYWRIGHT_MODULE).href);
 
+const drchatEnabled=process.env.DRCHAT_DRAFT_V3_ENABLED==='true';
 const draftId = '00000000-0000-4000-8000-000000000099';
 const publishedId = '00000000-0000-4000-8000-000000000088';
 const drafts = [
@@ -117,6 +118,7 @@ const app = spawn(process.execPath,
   ...process.env, NODE_ENV: 'production', NEXT_TELEMETRY_DISABLED: '1',
   SUPABASE_URL: `http://127.0.0.1:${upstream.address().port}`,
   SUPABASE_PUBLISHABLE_KEY: 'visual-test-only', APP_ORIGIN: origin,
+  DRCHAT_DRAFT_V3_ENABLED:drchatEnabled?'true':'false',
  }, stdio: ['ignore', 'pipe', 'pipe'] }
 );
 let logs = '';
@@ -438,6 +440,54 @@ try {
   assert.equal(await page.getByLabel('Filas do componente').inputValue(),'selected');
   assert.equal(await page.getByRole('group',{name:'Filas selecionadas'})
    .getByRole('checkbox',{name:'Fila Zero'}).isChecked(),true);
+  assert.equal(unexpectedQueries,0);
+ });
+ await check('DrChat draft gate, validated properties and autosave',async()=>{
+  const cards=page.getByTestId('editor-block');
+  await cards.last().click();
+  const source=page.getByLabel('Fonte candidata');
+  assert.equal(await source.locator('option[value="drchat_conversas"]').count(),drchatEnabled?1:0);
+  if (!drchatEnabled) {
+   const before=layoutWrites;
+   const block={id:'v3',kind:'kpi',title:'DrChat',x:0,y:0,w:3,h:2,source:'drchat_conversas',metric:'iniciadas',chartOrientation:'vertical',text:'',
+    drchatConfig:{version:1,range:{start:'2026-05-26',end:'2026-05-31'},selection:{mode:'all'},dimension:'total'}};
+   const response=await fetch(origin+'/api/editor/dashboards/'+draftId+'/layout',{
+    method:'PUT',headers:{Cookie:'dashboard_tools_access_token=visual-admin','Content-Type':'application/json'},
+    body:JSON.stringify({revision:savedRevision,blocks:[block]})});
+   assert.equal(response.status,400);
+   assert.equal(layoutWrites,before);
+   return;
+  }
+  await source.selectOption('drchat_conversas');
+  await page.getByRole('status').filter({hasText:/Sem alterações pendentes/i}).waitFor({timeout:15000});
+  const before=layoutWrites;
+  await page.getByLabel('Data final DrChat').fill('2026-05-25');
+  await page.getByRole('button',{name:'Aplicar configuração DrChat'}).click();
+  await page.getByRole('alert').filter({hasText:/Nenhuma configuração inválida/}).waitFor();
+  await delay(1300);
+  assert.equal(layoutWrites,before);
+  await page.getByLabel('Data final DrChat').fill('2026-05-31');
+  await page.getByLabel('Indicador candidato').selectOption('tma_media_seg');
+  await page.getByLabel('Equipes DrChat').selectOption('selected');
+  await page.getByLabel('IDs das equipes (um por linha)').fill('team-a\nteam-b');
+  await page.getByLabel('Agrupamento DrChat').selectOption('origem');
+  await page.getByLabel('Quantidade DrChat').selectOption('20');
+  await page.getByRole('button',{name:'Aplicar configuração DrChat'}).click();
+  await page.getByRole('status').filter({hasText:/Sem alterações pendentes/i}).waitFor({timeout:15000});
+  const stored=savedBlocks[2];
+  assert.equal(stored.metric,'tma_media_seg');
+  assert.equal(stored.drchatConfig.range.end,'2026-05-31');
+  assert.deepEqual(stored.drchatConfig.selection,{mode:'selected',ids:['team-a','team-b']});
+  assert.equal(stored.drchatConfig.dimension,'origem');
+  assert.equal(stored.drchatConfig.limit,20);
+  assert.equal('queueConfig' in stored,false);
+  assert.equal(await page.getByRole('button',{name:'Publicar',exact:true}).isDisabled(),true);
+  await page.reload();
+  await cards.last().waitFor();
+  await cards.last().click();
+  assert.equal(await page.getByLabel('Data final DrChat').inputValue(),'2026-05-31');
+  assert.equal(await page.getByLabel('Agrupamento DrChat').inputValue(),'origem');
+  assert.equal(await page.getByLabel('Indicador candidato').inputValue(),'tma_media_seg');
   assert.equal(unexpectedQueries,0);
  });
  await check('403 save denial explains session or public origin and stays locked', async () => {

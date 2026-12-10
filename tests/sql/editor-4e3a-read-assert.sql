@@ -1,5 +1,6 @@
 -- 4E.3A: teste no PostgreSQL sintetico depois da migracao 4E.2.
 \ir ../../docs/sql/editor_visual_fase4e3a_active_read_PROPOSTA.sql
+\ir drchat-operational-selector-assert.sql
 -- Uma versao foi criada no teste da 4E.2 para o dashboard 030.
 UPDATE dashboard_catalog.dashboards d
 SET estado='publicado',publicado_em=now(),primeira_publicacao_em=now(),

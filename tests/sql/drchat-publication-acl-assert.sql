@@ -158,6 +158,34 @@ BEGIN
 END
 $test$;
 ROLLBACK;
+\ir ../../docs/sql/drchat_publicacao_posflight_READONLY.sql
+\ir ../../docs/sql/drchat_publicacao_ATIVACAO_PROPOSTA.sql
+DO $activation$
+BEGIN
+ IF (SELECT count(*) FROM dashboard_catalog.renderizadores_publicacao_homologados WHERE source='drchat_conversas')<>3
+ OR NOT has_function_privilege('authenticated','public.dashboard_drchat_listar_monitoramentos()','EXECUTE')
+ OR NOT has_function_privilege('authenticated','public.dashboard_editor_publicar_primeira_versao(uuid,bigint,bigint)','EXECUTE')
+ OR NOT has_function_privilege('authenticated','public.dashboard_drchat_indicador_operacional(uuid,uuid,text)','EXECUTE')
+ OR NOT has_function_privilege('authenticated','public.dashboard_drchat_acl_alterar(uuid,uuid,boolean,bigint)','EXECUTE')
+ OR has_function_privilege('authenticated','dashboard_catalog.drchat_resolver_componente_operacional(uuid,uuid,text)','EXECUTE')
+ OR has_function_privilege('anon','public.dashboard_drchat_listar_monitoramentos()','EXECUTE')
+ OR has_function_privilege('service_role','public.dashboard_drchat_indicador_operacional(uuid,uuid,text)','EXECUTE')
+ THEN RAISE EXCEPTION 'Ativacao divergente'; END IF;
+END
+$activation$;
+\ir ../../docs/sql/drchat_publicacao_posflight_READONLY.sql
+\ir ../../docs/sql/drchat_publicacao_SUSPENSAO_PROPOSTA.sql
+DO $suspension$
+BEGIN
+ IF EXISTS(SELECT 1 FROM dashboard_catalog.renderizadores_publicacao_homologados WHERE source='drchat_conversas')
+ OR has_function_privilege('authenticated','public.dashboard_drchat_listar_monitoramentos()','EXECUTE')
+ OR has_function_privilege('authenticated','public.dashboard_editor_publicar_primeira_versao(uuid,bigint,bigint)','EXECUTE')
+ OR has_function_privilege('authenticated','public.dashboard_drchat_indicador_operacional(uuid,uuid,text)','EXECUTE')
+ OR has_function_privilege('authenticated','public.dashboard_drchat_acl_alterar(uuid,uuid,boolean,bigint)','EXECUTE')
+ THEN RAISE EXCEPTION 'Suspensao divergente'; END IF;
+END
+$suspension$;
+\ir ../../docs/sql/drchat_publicacao_posflight_READONLY.sql
 DROP FUNCTION public.dashboard_drchat_listar_monitoramentos();
 DROP FUNCTION dashboard_catalog.drchat_listar_monitoramentos();
 DROP FUNCTION public.dashboard_drchat_acl_ler(uuid),public.dashboard_drchat_acl_alterar(uuid,uuid,boolean,bigint);

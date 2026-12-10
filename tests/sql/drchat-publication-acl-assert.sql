@@ -1,7 +1,6 @@
 -- Somente CI; dependencias 8B.1/8B.2 ainda instaladas no banco efemero.
 \set ON_ERROR_STOP on
-\ir ../../docs/sql/drchat_fase8d1_primeira_publicacao_PROPOSTA.sql
-\ir ../../docs/sql/drchat_fase8d2_acl_PROPOSTA.sql
+-- As quatro propostas ja foram instaladas pela transacao consolidada.
 DO $guard$
 BEGIN
  IF current_database()<>'dashboard_drafts_ci'

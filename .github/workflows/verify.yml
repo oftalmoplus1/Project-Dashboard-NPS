@@ -24,9 +24,8 @@ jobs:
       - run: npm ci
       - name: Auditar dependencias de producao
         run: npm audit --omit=dev --audit-level=high
-      - name: Relatorio de dependencias de desenvolvimento
-        continue-on-error: true
-        run: npm audit --json
+      - name: Auditar todas as dependencias (incluindo desenvolvimento)
+        run: npm audit --audit-level=moderate --json
       - run: node --test tests/call-data.test.mjs tests/hourly-history.test.mjs tests/call-center-design.test.mjs tests/ligsim-reports.test.mjs tests/queue-snapshot.test.mjs tests/editor-queue-snapshot-view.test.mjs tests/editor-publication-eligibility.test.mjs tests/editor-drchat-settings.test.mjs
       - run: npm run lint
       - run: npm run typecheck

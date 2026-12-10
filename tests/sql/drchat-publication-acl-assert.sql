@@ -25,6 +25,12 @@ INSERT INTO dashboard_catalog.editor_layout_rascunhos(dashboard_id,revisao,bloco
 VALUES('00000000-0000-4000-8000-000000000033',7,
  '[{"id":"count","kind":"kpi","title":"Iniciadas","x":0,"y":0,"w":4,"h":2,"source":"drchat_conversas","metric":"iniciadas","chartOrientation":"vertical","text":"","drchatConfig":{"version":1,"range":{"start":"2026-11-09","end":"2026-12-08"},"selection":{"mode":"all"},"dimension":"total"}}]',
  '00000000-0000-4000-8000-000000000001');
+-- Publicar conjuntamente KPI, taxa, barras e tabela, usando o mesmo resolvedor.
+UPDATE dashboard_catalog.editor_layout_rascunhos SET blocos=blocos||jsonb_build_array(
+ (blocos->0)||'{"id":"rate","title":"Conclusao","metric":"taxa_conclusao_pct","x":4}',
+ (blocos->0)||'{"id":"platform","title":"Plataforma","kind":"bar","x":0,"y":2,"w":6,"h":5,"drchatConfig":{"version":1,"range":{"start":"2026-11-09","end":"2026-12-08"},"selection":{"mode":"all"},"dimension":"plataforma","sortBy":"metric","direction":"desc","limit":"all"}}',
+ (blocos->0)||'{"id":"origin","title":"Origem","kind":"table","x":6,"y":2,"w":6,"h":5,"drchatConfig":{"version":1,"range":{"start":"2026-11-09","end":"2026-12-08"},"selection":{"mode":"all"},"dimension":"origem","sortBy":"name","direction":"asc","limit":"all"}}'
+) WHERE dashboard_id='00000000-0000-4000-8000-000000000033';
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',true);
 DO $test$
@@ -49,7 +55,7 @@ BEGIN
 END
 $test$;
 RESET ROLE;
-INSERT INTO dashboard_catalog.renderizadores_publicacao_homologados VALUES('kpi','drchat_conversas','historical_interval');
+INSERT INTO dashboard_catalog.renderizadores_publicacao_homologados VALUES('kpi','drchat_conversas','historical_interval'),('bar','drchat_conversas','historical_interval'),('table','drchat_conversas','historical_interval');
 -- Falha apos a versao tentativa deve reverter todos os efeitos.
 UPDATE dashboard_catalog.editor_layout_rascunhos SET blocos=jsonb_set(blocos,'{0,metric}','"tme_media_seg"') WHERE dashboard_id='00000000-0000-4000-8000-000000000033';
 SET LOCAL ROLE authenticated;
@@ -79,6 +85,9 @@ BEGIN
  IF v IS NULL OR n<>1 OR r<>1 THEN RAISE EXCEPTION 'Publicacao incompleta'; END IF;
  PERFORM set_config('drchat_test.version',v::text,true);
  IF public.dashboard_drchat_indicador_operacional('00000000-0000-4000-8000-000000000033',v,'count')->'total' IS DISTINCT FROM '{"observed":2,"value":2}'::jsonb THEN RAISE EXCEPTION 'Monitor publicado divergente'; END IF;
+ IF public.dashboard_drchat_indicador_operacional('00000000-0000-4000-8000-000000000033',v,'rate')->'total' IS DISTINCT FROM '{"observed":2,"value":50}'::jsonb THEN RAISE EXCEPTION 'Taxa operacional divergente'; END IF;
+ IF public.dashboard_drchat_indicador_operacional('00000000-0000-4000-8000-000000000033',v,'platform')->'groups' IS DISTINCT FROM '[{"key":"webchat","observed":1,"value":1},{"key":"whatsapp","observed":1,"value":1}]'::jsonb THEN RAISE EXCEPTION 'Plataforma operacional divergente'; END IF;
+ IF public.dashboard_drchat_indicador_operacional('00000000-0000-4000-8000-000000000033',v,'origin')->'groups' IS DISTINCT FROM '[{"key":"contato","observed":1,"value":1},{"key":"empresa","observed":1,"value":1}]'::jsonb THEN RAISE EXCEPTION 'Origem operacional divergente'; END IF;
  j:=public.dashboard_drchat_acl_ler('00000000-0000-4000-8000-000000000033');
  IF j->>'revision'<>'0' OR EXISTS(SELECT 1 FROM jsonb_array_elements(j->'users') u WHERE u->'granted'='true'::jsonb) THEN RAISE EXCEPTION 'ACL automatica inesperada'; END IF;
  BEGIN

@@ -17,7 +17,6 @@ const records=[
  {name:'Pessoas e equipes',category:'RH',updated:'22 out, 14:20',status:'Publicado',color:'red'}
 ];
 function Stat({label,value,detail,icon:Icon,tone='blue'}:{label:string;value:string;detail:string;icon:LucideIcon;tone?:string}){return <div className="stat-card"><div className="stat-top"><span>{label}</span><span className={`stat-icon ${tone}`}><Icon size={19}/></span></div><strong>{value}</strong><small>{detail}</small></div>}
-function Placeholder({title,description}:{title:string;description:string}){return <div className="empty-panel"><div className="empty-icon"><Layers3 size={25}/></div><h3>{title}</h3><p>{description}</p><span className="phase-tag">Estrutura pronta · integração futura</span></div>}
 
 const demoBars = [
  {label:'Abr',value:44,color:'var(--blue)'},{label:'Mai',value:63,color:'var(--teal)'},

@@ -565,6 +565,25 @@ try {
   assert.equal(drchatCalls-callsBefore,4,'nine KPIs share total query');
   assert.match(await page.getByTestId('editor-drchat-preview').nth(7).innerText(),/26:00:00/);
   assert.match(await page.getByTestId('editor-drchat-preview').nth(8).innerText(),/N\/A/);
+  // Real preview reported clipped bars and overlapping KPI labels. Check rendered geometry.
+  const geometry=await page.getByTestId('editor-drchat-preview').evaluateAll(previews=>{
+   const kpis=previews.slice(0,9).map(el=>{
+    const children=Array.from(el.children).map(child=>child.getBoundingClientRect());
+    const bounds=el.getBoundingClientRect();
+    return {count:children.length,ordered:children.every((r,i)=>i===0||children[i-1].bottom<=r.top+1),
+     contained:children.every(r=>r.top>=bounds.top-1&&r.bottom<=bounds.bottom+1)};
+   });
+   const charts=previews.slice(9,11).map(el=>{
+    const area=el.querySelector('[data-testid="drchat-chart-area"]');
+    if(!area)return {fit:false};
+    const svg=area.querySelector('svg'),r=svg.getBoundingClientRect(),a=area.getBoundingClientRect();
+    return {fit:r.height>0&&r.width>0&&r.bottom<=a.bottom+1&&r.right<=a.right+1&&area.scrollHeight<=area.clientHeight+1&&area.scrollWidth<=area.clientWidth+1};
+   });
+   return {kpis,charts};
+  });
+  assert.ok(geometry.kpis.every(k=>k.count===3&&k.ordered&&k.contained),JSON.stringify(geometry.kpis));
+  assert.equal(geometry.charts.length,2);
+  assert.ok(geometry.charts.every(c=>c.fit),JSON.stringify(geometry.charts));
   const line=page.getByTestId('drchat-average-line').first();
   await line.focus();
   assert.ok(await line.getAttribute('aria-label'));

@@ -14,7 +14,7 @@ const today = `${parts.year}-${parts.month}-${parts.day}`;
 const year = Number(parts.year);
 const makeRow = day => ({ periodo_inicio: `${day}T08:00:00`, total: 120, atendidas: 80, nao_atendidas: 25, abandonadas: 10, outras: 5 });
 let mode = 'normal';
-let rpcRequests = 0;
+let queueRequests = 0;
 let passed = 0;
 const upstream = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://127.0.0.1');
@@ -24,6 +24,7 @@ const upstream = createServer(async (req, res) => {
     ? send(200, { id: '00000000-0000-4000-8000-000000000001', app_metadata: { dashboard_role: 'admin' } }) : send(401, {});
   if (url.pathname === '/rest/v1/rpc/dashboard_ligsim_filas_ativas') {
     if (req.method !== 'POST' || req.headers.authorization !== 'Bearer design-admin-session') return send(403, {});
+    queueRequests++;
     if (mode === 'error') return send(503, {});
     if (mode === 'denied') return send(403, {});
     const timestamp = new Date().toISOString();
@@ -36,7 +37,6 @@ const upstream = createServer(async (req, res) => {
   }
   if (!url.pathname.startsWith('/rest/v1/rpc/dashboard_chamadas_')) return send(404, {});
   if (req.headers.authorization !== 'Bearer design-admin-session') return send(403, {});
-  rpcRequests++;
   let raw = '';
   for await (const part of req) raw += part;
   const body = JSON.parse(raw);
@@ -174,6 +174,7 @@ try {
   });
   await check('single grouped card with received answered and abandoned counts', async () => {
     assert.deepEqual(await totals.locator('dd').allTextContents(), ['120', '80', '10']);
+    assert.ok(queueRequests > 0, 'the today dashboard must request the synthetic queue snapshot');
   });
   await check('overview metric cards appear as TME, TMA and abandonment rate', async () => {
     const cards = page.locator('section[aria-label="TME de fila"], section[aria-label="TMA"], section[aria-label="Taxa de abandono"]');

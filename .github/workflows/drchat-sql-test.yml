@@ -50,7 +50,7 @@ jobs:
       PGDATABASE: drchat_7c_test
       PGPASSWORD: ci-postgres-only
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Preparar cliente PostgreSQL
         run: |
           if ! command -v psql >/dev/null 2>&1; then

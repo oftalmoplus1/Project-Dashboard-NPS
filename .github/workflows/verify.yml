@@ -16,17 +16,16 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: '20'
           cache: npm
       - run: npm ci
       - name: Auditar dependencias de producao
         run: npm audit --omit=dev --audit-level=high
-      - name: Relatorio de dependencias de desenvolvimento
-        continue-on-error: true
-        run: npm audit --json
+      - name: Auditar todas as dependencias (incluindo desenvolvimento)
+        run: npm audit --audit-level=moderate --json
       - run: node --test tests/call-data.test.mjs tests/hourly-history.test.mjs tests/call-center-design.test.mjs tests/ligsim-reports.test.mjs tests/queue-snapshot.test.mjs tests/editor-queue-snapshot-view.test.mjs tests/editor-publication-eligibility.test.mjs tests/editor-drchat-settings.test.mjs
       - run: npm run lint
       - run: npm run typecheck
@@ -42,7 +41,7 @@ jobs:
       - name: Validar API administrativa DrChat com Supabase simulado
         run: node tests/smoke-drchat-preview.mjs
       - name: Reutilizar navegador da versao fixada
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ~/.cache/ms-playwright
           key: chromium-headless-ubuntu24-playwright-1.56.1
@@ -64,7 +63,7 @@ jobs:
         run: PLAYWRIGHT_MODULE="$RUNNER_TEMP/callcenter-browser/node_modules/playwright/index.mjs" node tests/smoke-call-center-design.mjs
       - name: Guardar capturas da interface de teste
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: call-center-design-${{ github.sha }}
           path: artifacts/call-center-design
@@ -97,7 +96,7 @@ jobs:
       PGDATABASE: dashboard_drafts_ci
       PGPASSWORD: ci-postgres-only
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Preparar cliente PostgreSQL
         run: |
           if ! command -v psql >/dev/null 2>&1; then

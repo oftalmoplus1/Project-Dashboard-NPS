@@ -135,6 +135,7 @@ BEGIN
  THEN RAISE EXCEPTION 'Grant persistiu ou coluna sensivel acessivel'; END IF;
 END
 $test$;
+\ir drchat-publication-acl-assert.sql
 DROP FUNCTION public.dashboard_drchat_indicador_operacional(uuid,uuid,text);
 DROP FUNCTION dashboard_private.drchat_indicador_operacional(uuid,uuid,text);
 DROP OWNED BY drchat_operational_reader;

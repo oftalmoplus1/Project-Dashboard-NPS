@@ -78,7 +78,9 @@ export default function AppShell({section,callView='overview',role,topic}:{secti
  const [topicsLoading,setTopicsLoading]=useState(true);
  useEffect(()=>{setDark(window.localStorage.getItem('dashboard-theme')==='dark');setThemeReady(true)},[]);
  useEffect(()=>{if(!themeReady)return;document.documentElement.dataset.theme=dark?'dark':'light';window.localStorage.setItem('dashboard-theme',dark?'dark':'light')},[dark,themeReady]);
- useEffect(()=>{setOpenGroup(topic?'Meus Dashboards':sections.find(s=>s.slug===section)?.group ?? 'Meus Dashboards')},[section,topic?.slug]);
+ const hasTopic=Boolean(topic);
+ const topicSlug=topic?.slug;
+ useEffect(()=>{setOpenGroup(hasTopic?'Meus Dashboards':sections.find(s=>s.slug===section)?.group ?? 'Meus Dashboards')},[section,hasTopic,topicSlug]);
  useEffect(()=>{
   let live=true;
   async function getTopics(){

@@ -1,7 +1,6 @@
 -- CI efemera somente. Testa ACL, versao ativa e parametros fixos; nao publica em producao.
 \set ON_ERROR_STOP on
-\ir ../../docs/sql/drchat_fase8b1_resolver_componente_PROPOSTA.sql
-\ir ../../docs/sql/drchat_fase8b2_indicador_operacional_PROPOSTA.sql
+\ir ../../docs/sql/drchat_publicacao_instalacao_CONSOLIDADA_PROPOSTA.sql
 DO $guard$
 BEGIN
  IF current_database()<>'dashboard_drafts_ci' OR

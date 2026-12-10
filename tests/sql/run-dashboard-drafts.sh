@@ -72,6 +72,8 @@ psql -X -v ON_ERROR_STOP=1 -f docs/sql/drchat_implantacao_consolidada_PROPOSTA.s
 psql -X -v ON_ERROR_STOP=1 -f docs/sql/drchat_implantacao_posflight_READONLY.sql
 psql -X -v ON_ERROR_STOP=1 -f tests/sql/drchat-equipes-assert.sql
 psql -X -v ON_ERROR_STOP=1 -f tests/sql/editor-drchat-v3-assert.sql
+# Inventory must also work when the publication foundation/RPCs are absent.
+psql -X -v ON_ERROR_STOP=1 -f docs/sql/drchat_fase8a_publicacao_preflight_READONLY.sql
 # Rollback seguro apenas depois de os fixtures V3 serem revertidos pelos testes.
 psql -X -v ON_ERROR_STOP=1 -f docs/sql/drchat_implantacao_ROLLBACK_PROPOSTA.sql
 # Falha deliberada na segunda metade, depois de substituir V2 por V3 na transacao.

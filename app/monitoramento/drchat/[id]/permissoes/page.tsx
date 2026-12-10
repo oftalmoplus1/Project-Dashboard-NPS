@@ -8,6 +8,6 @@ export default async function Page({params}:{params:Promise<{id:string}>}){
  const user=await getAuthorizedUser();
  if(!user)redirect('/login');
  const {id}=await params;
- if(user.role!=='administrador'||!OPERATIONAL_UUID.test(id)||process.env.DRCHAT_OPERATIONAL_PUBLISH_ENABLED!=='true'||process.env.DRCHAT_OPERATIONAL_READ_ENABLED!=='true')notFound();
+ if(user.role!=='administrador'||!OPERATIONAL_UUID.test(id)||process.env.DRCHAT_OPERATIONAL_READ_ENABLED!=='true')notFound();
  return <DrchatOperationalAcl key={id} dashboardId={id}/>;
 }

@@ -6,12 +6,13 @@ import { allowedMutationOrigin } from '@/lib/server/public-origin';
 import { getSupabaseServerConfig } from '@/lib/server/supabase-config';
 import { parseEditorDraftSnapshot } from '@/lib/editor-layout-v3-proposal';
 import { localToday } from '@/lib/call-chart-data';
+import { reviewDrchatOperationalCandidate } from '@/lib/drchat-operational-candidate';
 import { assessEditorPublication } from '@/lib/editor-publication-eligibility';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const noStore = { 'Cache-Control': 'private, no-store' };
+const noStore = { 'Cache-Control': 'private, no-store', 'Vary':'Cookie' };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fail = (status: number, error: string) =>
  NextResponse.json({ error }, { status, headers: noStore });
@@ -24,7 +25,7 @@ async function rpc(token: string, name: string, body: Record<string, unknown>) {
   headers: { apikey: publishableKey, Authorization: 'Bearer ' + token,
    Accept: 'application/json', 'Content-Type': 'application/json' },
   body: JSON.stringify(body),
-  cache: 'no-store',
+  cache: 'no-store', redirect:'error',
   signal: AbortSignal.timeout(12000)
  });
 }
@@ -81,10 +82,12 @@ export async function POST(request: Request, context: Context) {
    return fail(409, 'O layout foi alterado. Recarregue antes de publicar.');
   }
   const assessment = assessEditorPublication(snapshot.blocks);
-  if (!assessment.eligible) {
+  const drchatEnabled=process.env.DRCHAT_OPERATIONAL_PUBLISH_ENABLED==='true' && process.env.DRCHAT_OPERATIONAL_READ_ENABLED==='true' && process.env.DRCHAT_DRAFT_V3_ENABLED==='true';
+  const candidate=drchatEnabled?reviewDrchatOperationalCandidate(snapshot.blocks,localToday(new Date())):null;
+  if (!assessment.eligible && !candidate?.readyForReview) {
    return NextResponse.json({
     error: 'Publicação bloqueada até homologação dos componentes.',
-    issues: assessment.issues
+    issues: candidate && snapshot.blocks.some(b=>b.source==='drchat_conversas') ? candidate.issues : assessment.issues
    }, { status: 409, headers: noStore });
   }
 

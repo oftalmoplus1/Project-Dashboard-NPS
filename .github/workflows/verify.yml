@@ -59,6 +59,8 @@ jobs:
         run: DRCHAT_DRAFT_V3_ENABLED=false PLAYWRIGHT_MODULE="$RUNNER_TEMP/callcenter-browser/node_modules/playwright/index.mjs" node tests/smoke-visual-editor.mjs
       - name: Validar editor visual com rascunhos DrChat V3 habilitados no simulador
         run: DRCHAT_DRAFT_V3_ENABLED=true PLAYWRIGHT_MODULE="$RUNNER_TEMP/callcenter-browser/node_modules/playwright/index.mjs" node tests/smoke-visual-editor.mjs
+      - name: Validar primeira publicacao DrChat e ACL no simulador
+        run: DRCHAT_DRAFT_V3_ENABLED=true DRCHAT_TEST_PUBLICATION_ENABLED=true PLAYWRIGHT_MODULE="$RUNNER_TEMP/callcenter-browser/node_modules/playwright/index.mjs" node tests/smoke-visual-editor.mjs
       - name: Validar design responsivo e navegacao com dados sinteticos
         run: PLAYWRIGHT_MODULE="$RUNNER_TEMP/callcenter-browser/node_modules/playwright/index.mjs" node tests/smoke-call-center-design.mjs
       - name: Guardar capturas da interface de teste

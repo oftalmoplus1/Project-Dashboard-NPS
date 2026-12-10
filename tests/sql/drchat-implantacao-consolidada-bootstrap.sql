@@ -14,8 +14,8 @@ CREATE TABLE drchat.equipes(id text PRIMARY KEY,company_id text NOT NULL,name te
 CREATE TABLE drchat.conversas(id text PRIMARY KEY,company_id text NOT NULL,status text[] NOT NULL,
  created_at timestamptz NOT NULL,synced_at timestamptz,department_id text,
  channel_platform text,origin text,time_wait interval,time_service interval,first_response_at timestamptz);
-CREATE TABLE drchat.sync_state(stream text PRIMARY KEY,checkpoint_at timestamptz);
-INSERT INTO drchat.sync_state VALUES ('conversas_historico','2026-05-26 05:00Z'),('conversas_incremental',NULL);
+CREATE TABLE drchat.sync_state(stream text PRIMARY KEY,checkpoint_at timestamptz,lease_expires_at timestamptz);
+INSERT INTO drchat.sync_state(stream,checkpoint_at) VALUES ('conversas_historico','2026-05-26 05:00Z'),('conversas_incremental',NULL);
 INSERT INTO drchat.equipes VALUES ('a','tenant-test','Equipe A'),('b','tenant-test','Equipe B'),('c','tenant-test','Equipe C');
 INSERT INTO drchat.conversas VALUES
  ('r1','tenant-test',ARRAY['COMPLETED'],'2026-05-26 03:00Z',now(),'a','WhatsApp','Contato','0 seconds','25 hours','2026-05-26 03:00Z'),

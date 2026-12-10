@@ -9,6 +9,7 @@ import { callCenterTopicLabel, CALL_CENTER_NAV_ITEMS, type CallCenterView } from
 import callCenterStyles from './call-center.module.css';
 import SectionContent from './section-content';
 import LogoutButton from './logout-button';
+import {parseOperationalCatalog,type OperationalCatalogItem} from '@/lib/drchat-operational-catalog';
 import type { DashboardItem } from '@/lib/dashboard-registry';
 
 type TopicView={
@@ -75,12 +76,13 @@ export default function AppShell({section,callView='overview',role,topic}:{secti
  };
 
  const [topics,setTopics]=useState<TopicNav[]>([]);
+ const [operational,setOperational]=useState<OperationalCatalogItem[]>([]);
  const [topicsLoading,setTopicsLoading]=useState(true);
  useEffect(()=>{setDark(window.localStorage.getItem('dashboard-theme')==='dark');setThemeReady(true)},[]);
  useEffect(()=>{if(!themeReady)return;document.documentElement.dataset.theme=dark?'dark':'light';window.localStorage.setItem('dashboard-theme',dark?'dark':'light')},[dark,themeReady]);
  const hasTopic=Boolean(topic);
  const topicSlug=topic?.slug;
- useEffect(()=>{setOpenGroup(hasTopic?'Meus Dashboards':sections.find(s=>s.slug===section)?.group ?? 'Meus Dashboards')},[section,hasTopic,topicSlug]);
+ useEffect(()=>{setOpenGroup(hasTopic||section==='configuracoes'||role==='gestor'?'Meus Dashboards':sections.find(s=>s.slug===section)?.group ?? 'Meus Dashboards')},[section,hasTopic,topicSlug,role]);
  useEffect(()=>{
   let live=true;
   async function getTopics(){
@@ -98,10 +100,22 @@ export default function AppShell({section,callView='overview',role,topic}:{secti
     // No fallback permissivo: sem catalogo nao exibir links protegidos.
    }finally{if(live)setTopicsLoading(false);}
   }
-  void getTopics();
-  const onTopicsChanged=()=>{setTopicsLoading(true);void getTopics();};
+  let request=0;
+  async function getOperational(){
+   const id=++request;setOperational([]);
+   try{
+    const response=await fetch('/api/drchat/catalogo',{cache:'no-store',redirect:'error'});
+    if(!response.ok)return;
+    const data=await response.json();const rows=parseOperationalCatalog(data?.rows);
+    if(live&&id===request&&rows)setOperational(rows);
+   }catch{/* fail closed */}
+  }
+  void getTopics();void getOperational();
+  const onTopicsChanged=()=>{setTopicsLoading(true);void getTopics();void getOperational();};
+  const onFocus=()=>{void getOperational();};
+  window.addEventListener('focus',onFocus);
   window.addEventListener('dashboard-topics-updated',onTopicsChanged);
-  return ()=>{live=false;window.removeEventListener('dashboard-topics-updated',onTopicsChanged);};
+  return ()=>{live=false;window.removeEventListener('dashboard-topics-updated',onTopicsChanged);window.removeEventListener('focus',onFocus);};
  },[pathname]);
  useEffect(()=>{setMobileOpen(false)},[pathname]);
  useEffect(()=>{setSidebarCollapsed(window.localStorage.getItem('dashboard-sidebar-collapsed')==='true');setSidebarReady(true)},[]);
@@ -130,13 +144,14 @@ export default function AppShell({section,callView='overview',role,topic}:{secti
         <div id={`nav-group-${group}`} className={`accordion-panel ${expanded?'expanded':''}`} inert={!expanded && !(sidebarCollapsed && desktopNav)}>
           <div className="accordion-panel-inner">
             {group==='Meus Dashboards' && topicsLoading && <span className="nav-no-access">Carregando tópicos...</span>}
-            {group==='Meus Dashboards' && !topicsLoading && topics.length===0 && <span className="nav-no-access">Nenhum tópico autorizado.</span>}
+            {group==='Meus Dashboards' && !topicsLoading && topics.length===0 && operational.length===0 && <span className="nav-no-access">Nenhum tópico autorizado.</span>}
             {group==='Meus Dashboards' && topics.map(t=><Link
               key={t.slug} href={`/meus-dashboards/${t.slug}`} title={callCenterTopicLabel(t)}
               className={`nav-item nav-topic-item ${topic?.slug===t.slug?'active':''}`}
               aria-current={topic?.slug===t.slug?'page':undefined}>
               <Folder size={18} strokeWidth={1.9}/><span className="nav-item-label">{callCenterTopicLabel(t)}</span>
              </Link>)}
+            {group==='Meus Dashboards' && operational.map(d=><Link key={d.topicSlug+':'+d.id} href={'/monitoramento/drchat/'+encodeURIComponent(d.id)} title={d.topicName+' · '+d.nome} className="nav-item nav-topic-item"><Tv size={18} strokeWidth={1.9}/><span className="nav-item-label">{d.topicName+' · '+d.nome}</span></Link>)}
             {items.map(item=>{const Icon=item.icon;return <Link key={item.slug} href={`/${item.slug}`} title={item.label} className={`nav-item ${section===item.slug?'active':''}`} aria-current={section===item.slug?'page':undefined}><Icon size={18} strokeWidth={1.9}/><span className="nav-item-label">{item.label}</span></Link>})}
           </div>
         </div>

@@ -8,6 +8,7 @@ if (!process.env.PLAYWRIGHT_MODULE) throw new Error('Required PLAYWRIGHT_MODULE'
 const { chromium } = await import(pathToFileURL(process.env.PLAYWRIGHT_MODULE).href);
 
 const drchatEnabled=process.env.DRCHAT_DRAFT_V3_ENABLED==='true';
+const publishEnabled=drchatEnabled&&process.env.DRCHAT_TEST_PUBLICATION_ENABLED==='true';
 const draftId = '00000000-0000-4000-8000-000000000099';
 const publishedId = '00000000-0000-4000-8000-000000000088';
 const drafts = [
@@ -16,6 +17,15 @@ const drafts = [
  { id: publishedId, nome: 'Dashboard publicado', descricao: '', estado: 'publicado',
    topico_slug: 'call-center', topico_nome: 'Call Center', criado_em: '2026-11-24T12:00:00Z' }
 ];
+const operationalVersion='00000000-0000-4000-8000-000000000188';
+const operationalBlocks=[
+ {id:'op-count',kind:'kpi',title:'Iniciadas',x:0,y:0,w:4,h:2,metric:'iniciadas',drchatConfig:{dimension:'total'}},
+ {id:'op-rate',kind:'kpi',title:'Conclusão',x:4,y:0,w:4,h:2,metric:'taxa_conclusao_pct',drchatConfig:{dimension:'total'}},
+ {id:'op-platform',kind:'bar',title:'Plataforma',x:0,y:2,w:6,h:5,metric:'iniciadas',drchatConfig:{dimension:'plataforma',sortBy:'metric',direction:'desc',limit:'all'}}
+].map(b=>({...b,source:'drchat_conversas',text:'',chartOrientation:'vertical',drchatConfig:{version:1,range:{start:'2026-11-09',end:'2026-12-08'},selection:{mode:'all'},...b.drchatConfig}}));
+let operationalAcl=true,operationalCalls=0,operationalBad=false;
+let publicationCalls=0,actualPublished=false,aclRevision=0,aclGranted=false;
+const managerId='00000000-0000-4000-8000-000000000002';
 let teamCalls = 0;
 let drchatCalls = 0;
 let drchatFailure = false;
@@ -92,6 +102,54 @@ const upstream = createServer(async (req, res) => {
   layoutWrites++;
   return send(200, [{ revisao: savedRevision, blocos: savedBlocks }]);
  }
+ if(url.pathname==='/rest/v1/rpc/dashboard_drchat_listar_monitoramentos'&&req.method==='POST'){
+  let raw='';for await(const chunk of req)raw+=chunk;
+  if(raw!=='{}'){unexpectedQueries++;return send(400,{});}
+  if(!['Bearer visual-admin','Bearer visual-manager'].includes(token))return send(403,{});
+  const rows=[];
+  if(operationalAcl||token==='Bearer visual-admin')rows.push({id:publishedId,nome:'DrChat publicado',topicSlug:'call-center',topicName:'Call Center',position:5});
+  if(actualPublished&&(aclGranted||token==='Bearer visual-admin'))rows.push({id:draftId,nome:'Quantitativo',topicSlug:'call-center',topicName:'Call Center',position:6});
+  return send(200,rows);
+ }
+ if(url.pathname==='/rest/v1/rpc/dashboard_editor_publicar_primeira_versao'&&req.method==='POST'){
+  let raw='';for await(const chunk of req)raw+=chunk;
+  const q=JSON.parse(raw);publicationCalls++;
+  if(token!=='Bearer visual-admin'||!publishEnabled||actualPublished||q.p_dashboard_id!==draftId||q.p_revisao_layout!==savedRevision||q.p_revisao_publicacao!==0)return send(400,{code:'40001'});
+  if(savedBlocks.length!==8||savedBlocks.some(b=>b.metric.endsWith('_media_seg')||b.drchatConfig.dimension==='equipe'))return send(400,{code:'55000'});
+  actualPublished=true;
+  return send(200,[{versao_id:operationalVersion,numero:1,revisao_publicacao:1}]);
+ }
+ if(url.pathname==='/rest/v1/rpc/dashboard_drchat_acl_ler'&&req.method==='POST'){
+  let raw='';for await(const chunk of req)raw+=chunk;
+  if(token!=='Bearer visual-admin'||!actualPublished||JSON.parse(raw).p_dashboard_id!==draftId)return send(403,{code:'42501'});
+  return send(200,{revision:aclRevision,users:[{id:managerId,email:'manager@example.test',manager:true,granted:aclGranted}]});
+ }
+ if(url.pathname==='/rest/v1/rpc/dashboard_drchat_acl_alterar'&&req.method==='POST'){
+  let raw='';for await(const chunk of req)raw+=chunk;
+  const q=JSON.parse(raw);
+  if(token!=='Bearer visual-admin'||!actualPublished||q.p_dashboard_id!==draftId||q.p_usuario_id!==managerId||typeof q.p_conceder!=='boolean')return send(403,{code:'42501'});
+  if(q.p_revisao_permissoes!==aclRevision)return send(409,{code:'40001'});
+  if(aclGranted!==q.p_conceder){aclGranted=q.p_conceder;aclRevision++;}
+  return send(200,aclRevision);
+ }
+ if(url.pathname==='/rest/v1/rpc/dashboard_editor_versao_ativa'&&req.method==='POST'){
+  let raw='';for await(const chunk of req)raw+=chunk;
+  const q=JSON.parse(raw);
+  if(q.p_dashboard_id!==publishedId||!operationalAcl)return send(200,[]);
+  if(!['Bearer visual-admin','Bearer visual-manager'].includes(token))return send(403,{});
+  return send(200,[{versao_id:operationalVersion,numero:1,revisao_publicacao:1,blocos:operationalBlocks}]);
+ }
+ if(url.pathname==='/rest/v1/rpc/dashboard_drchat_indicador_operacional'&&req.method==='POST'){
+  operationalCalls++;
+  let raw='';for await(const chunk of req)raw+=chunk;
+  const q=JSON.parse(raw);
+  if(Object.keys(q).sort().join(',')!=='p_bloco_id,p_dashboard_id,p_versao_id'){unexpectedQueries++;return send(400,{});}
+  const b=operationalBlocks.find(b=>b.id===q.p_bloco_id);
+  if(!operationalAcl||!['Bearer visual-admin','Bearer visual-manager'].includes(token)||q.p_dashboard_id!==publishedId||q.p_versao_id!==operationalVersion||!b)return send(403,{});
+  const t=new Date();
+  return send(200,{version:1,dashboardId:publishedId,versionId:operationalVersion,blockId:b.id,metric:b.metric,dimension:b.drchatConfig.dimension,start:'2026-11-09',end:'2026-12-08',
+   consultedAt:t.toISOString(),checkpoint:new Date(t.getTime()-300000).toISOString(),total:{observed:4,value:operationalBad?999:b.metric==='taxa_conclusao_pct'?75:4},groups:b.kind==='bar'?[{key:'whatsapp',observed:3,value:3},{key:'webchat',observed:1,value:1}]:[]});
+ }
  if (url.pathname === '/rest/v1/rpc/dashboard_drchat_equipes_administrativas' && req.method==='POST') {
   if(token!=='Bearer visual-admin'||!drchatEnabled)return send(403,{code:'42501'});
   let raw='';for await(const chunk of req)raw+=chunk;
@@ -148,6 +206,8 @@ const app = spawn(process.execPath,
   SUPABASE_PUBLISHABLE_KEY: 'visual-test-only', APP_ORIGIN: origin,
   DRCHAT_DRAFT_V3_ENABLED:drchatEnabled?'true':'false',
   DRCHAT_ADMIN_PREVIEW_ENABLED:drchatEnabled?'true':'false',
+  DRCHAT_OPERATIONAL_READ_ENABLED:drchatEnabled?'true':'false',
+  DRCHAT_OPERATIONAL_PUBLISH_ENABLED:publishEnabled?'true':'false',
  }, stdio: ['ignore', 'pipe', 'pipe'] }
 );
 let logs = '';
@@ -592,7 +652,8 @@ try {
    method:'POST',headers:{Cookie:'dashboard_tools_access_token=visual-admin','Content-Type':'application/json'},
    body:JSON.stringify({revision:savedRevision,publicationRevision:0})});
   assert.equal(blocked.status,409);
-  assert.equal((await blocked.json()).issues[0].code,'DRCHAT_PREVIEW_ONLY');
+  const blockedBody=await blocked.json();
+  assert.equal(blockedBody.issues[0].code,publishEnabled?'OUTSIDE_RECONCILED_RANGE':'DRCHAT_PREVIEW_ONLY');
   drchatFailure=true;
   await page.getByRole('button',{name:'Atualizar prévia DrChat'}).click();
   await page.getByRole('alert').filter({hasText:/Nenhum valor anterior/}).first().waitFor();
@@ -603,6 +664,101 @@ try {
   await page.getByRole('button',{name:'Voltar à edição'}).click();
   assert.equal(await page.getByTestId('editor-drchat-preview').count(),0);
   assert.equal(layoutWrites,before);
+ });
+ await check('operational monitor uses published version, rejects forged filters and clears revoked access',async()=>{
+  const route=origin+'/api/drchat/operacional/'+publishedId+'?'+new URLSearchParams({versionId:operationalVersion,blockId:'op-count'});
+  const manager={Cookie:'dashboard_tools_access_token=visual-manager'};
+  assert.equal((await fetch(route)).status,401);
+  const before=operationalCalls;
+  if(!drchatEnabled){
+   assert.equal((await fetch(route,{headers:manager})).status,503);
+   assert.equal(operationalCalls,before);return;
+  }
+  for(const extra of ['&start=2026-11-10','&team=other','&metric=tme_media_seg','&blockId=op-rate']){
+   assert.equal((await fetch(route+extra,{headers:manager})).status,400);
+  }
+  assert.equal(operationalCalls,before);
+  const result=await fetch(route,{headers:manager});
+  assert.equal(result.status,200);assert.match(result.headers.get('cache-control'),/no-store/);
+  assert.equal((await result.json()).total.value,4);
+  operationalBad=true;
+  assert.equal((await fetch(route,{headers:manager})).status,502);
+  operationalBad=false;
+  const writes=layoutWrites,diagnostic=drchatCalls;
+  await context.addCookies([{name:'dashboard_tools_access_token',value:'visual-manager',domain:'127.0.0.1',path:'/',httpOnly:true,sameSite:'Lax'}]);
+  await page.goto(origin+'/monitoramento/drchat/'+publishedId);
+  await page.waitForFunction(()=>document.querySelectorAll('[data-testid="drchat-operational-block"]').length===3);
+  assert.match(await page.getByTestId('drchat-operational-block').nth(1).innerText(),/75%/);
+  const line=page.getByTestId('drchat-average-line').first();
+  await line.focus();
+  assert.equal(await line.locator('g').evaluate(el=>getComputedStyle(el).opacity),'1');
+  operationalAcl=false;
+  await page.getByRole('button',{name:'Atualizar',exact:true}).click();
+  await page.getByRole('alert').filter({hasText:/Nenhum dado anterior/}).waitFor();
+  assert.equal(await page.getByTestId('drchat-operational-block').count(),0);
+  assert.equal((await fetch(route,{headers:manager})).status,404);
+  operationalAcl=true;
+  await page.getByRole('button',{name:'Atualizar',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelectorAll('[data-testid="drchat-operational-block"]').length===3);
+  assert.equal(layoutWrites,writes);assert.equal(drchatCalls,diagnostic);
+ });
+ await check('quantitative publication and explicit admin ACL with saved revision',async()=>{
+  const aclUrl=origin+'/api/drchat/operacional/'+draftId+'/permissoes';
+  const manager={Cookie:'dashboard_tools_access_token=visual-manager'};
+  const admin={Cookie:'dashboard_tools_access_token=visual-admin','Content-Type':'application/json'};
+  assert.equal((await fetch(aclUrl,{headers:manager})).status,403);
+  if(!publishEnabled){assert.equal((await fetch(aclUrl,{headers:admin})).status,drchatEnabled?403:503);assert.equal(publicationCalls,0);return;}
+  await context.addCookies([{name:'dashboard_tools_access_token',value:'visual-admin',domain:'127.0.0.1',path:'/',httpOnly:true,sameSite:'Lax'}]);
+  savedBlocks=[];savedRevision++;
+  await page.goto(editorUrl);
+  await page.getByRole('button',{name:'Adicionar modelo quantitativo DrChat',exact:true}).click();
+  await page.getByTestId('editor-block').first().waitFor();
+  await page.getByRole('status').filter({hasText:/Sem alterações pendentes/i}).waitFor({timeout:15000});
+  assert.equal(savedBlocks.length,8);
+  const button=page.getByRole('button',{name:'Publicar',exact:true});
+  assert.equal(await button.isDisabled(),false);
+  const publishUrl=origin+'/api/editor/dashboards/'+draftId+'/publish';
+  assert.equal((await fetch(publishUrl,{method:'POST',headers:admin,body:JSON.stringify({revision:savedRevision-1,publicationRevision:0})})).status,409);
+  assert.equal(publicationCalls,0);
+  page.once('dialog',dialog=>dialog.accept());
+  await button.click();
+  await page.waitForURL('**/monitoramento/drchat/'+draftId+'/permissoes');
+  await page.getByRole('heading',{name:'Permissões · DrChat'}).waitFor();
+  await page.getByRole('button',{name:'Conceder',exact:true}).waitFor();
+  assert.equal(publicationCalls,1);assert.equal(aclGranted,false);
+  assert.equal((await fetch(aclUrl,{method:'POST',headers:{...admin,Origin:'https://attacker.example'},body:JSON.stringify({userId:managerId,grant:true,revision:0})})).status,403);
+  assert.equal((await fetch(aclUrl,{method:'POST',headers:admin,body:JSON.stringify({userId:managerId,grant:true,revision:0,sql:'invalid'})})).status,400);
+  page.once('dialog',dialog=>dialog.accept());
+  await page.getByRole('button',{name:'Conceder',exact:true}).click();
+  await page.getByRole('button',{name:'Revogar',exact:true}).waitFor();
+  assert.equal(aclGranted,true);assert.equal(aclRevision,1);
+  assert.equal((await fetch(aclUrl,{method:'POST',headers:admin,body:JSON.stringify({userId:managerId,grant:false,revision:0})})).status,409);
+  page.once('dialog',dialog=>dialog.accept());
+  await page.getByRole('button',{name:'Revogar',exact:true}).click();
+  await page.getByRole('button',{name:'Conceder',exact:true}).waitFor();
+  assert.equal(aclGranted,false);assert.equal(aclRevision,2);
+ });
+ await check('authorized published dashboards appear in Meus Dashboards and disappear after revocation',async()=>{
+  const route=origin+'/api/drchat/catalogo';
+  const manager={Cookie:'dashboard_tools_access_token=visual-manager'};
+  if(!drchatEnabled){assert.deepEqual(await (await fetch(route)).json(),{rows:[]});return;}
+  assert.equal((await fetch(route)).status,401);
+  assert.equal((await fetch(route+'?userId=other',{headers:manager})).status,400);
+  assert.equal((await fetch(route,{headers:manager})).status,200);
+  await context.addCookies([{name:'dashboard_tools_access_token',value:'visual-manager',domain:'127.0.0.1',path:'/',httpOnly:true,sameSite:'Lax'}]);
+  await page.goto(origin+'/configuracoes');
+  const menu=page.getByRole('navigation',{name:'Categorias'});
+  await menu.getByRole('link',{name:'Call Center · DrChat publicado',exact:true}).waitFor();
+  assert.equal(await menu.getByRole('link',{name:'Call Center · Quantitativo',exact:true}).count(),0);
+  await menu.getByRole('link',{name:'Call Center · DrChat publicado',exact:true}).click();
+  await page.waitForURL('**/monitoramento/drchat/'+publishedId);
+  await page.waitForFunction(()=>document.querySelectorAll('[data-testid="drchat-operational-block"]').length===3);
+  operationalAcl=false;
+  assert.deepEqual(await (await fetch(route,{headers:manager})).json(),{rows:[]});
+  await Promise.all([page.waitForResponse(response=>new URL(response.url()).pathname==='/api/drchat/catalogo'),page.getByRole('link',{name:'Voltar ao menu'}).click()]);
+  await page.waitForURL('**/configuracoes');
+  assert.equal(await menu.getByRole('link',{name:'Call Center · DrChat publicado',exact:true}).count(),0);
+  operationalAcl=true;
  });
  await check('no browser errors or unapproved operational queries', async () => {
   assert.deepEqual(errors, []);

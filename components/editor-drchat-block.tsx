@@ -6,7 +6,7 @@ import type { VisualBlock } from '@/lib/editor-visual-layout';
 import type { DrchatPreviewState } from './use-editor-drchat-preview';
 import styles from './dashboard-visual-editor.module.css';
 
-function Bars({view,horizontal}:{view:DrchatView;horizontal:boolean}){
+export function DrchatBars({view,horizontal}:{view:DrchatView;horizontal:boolean}){
  const titleId=useId();
  const {rows,metric,reference,referenceLabel}=view;
  const max=Math.max(1,...rows.map(r=>r.value??0),reference??0);
@@ -69,7 +69,7 @@ export default function EditorDrchatBlock({block,state}:{block:VisualBlock;state
   {view.rows.length===0?<p className={styles.snapshotMessage}>Nenhum grupo observado no período.</p>:block.kind==='table'?
    <div className={styles.snapshotScroll}><table className={styles.snapshotTable}><thead><tr><th>Grupo</th><th>{view.label}</th><th>Amostra</th></tr></thead><tbody>
     {view.rows.map(r=><tr key={r.key}><th scope="row">{r.name}</th><td>{formatDrchatMetric(view.metric,r.value)}</td><td>{r.sample??'—'}</td></tr>)}
-   </tbody></table></div>:<Bars view={view} horizontal={block.chartOrientation==='horizontal'}/>}
+   </tbody></table></div>:<DrchatBars view={view} horizontal={block.chartOrientation==='horizontal'}/>}
   <p className={styles.drchatGroupFoot}>Total da coorte: {formatDrchatMetric(view.metric,view.total)} · {view.observedCount} conversas observadas. {view.rows.length} de {view.groupCount} grupos.</p>
  </div>;
 }

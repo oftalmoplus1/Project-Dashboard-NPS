@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'editor-drchat-settings-'));
 const compiler=createRequire(import.meta.url).resolve('typescript/lib/tsc.js');
-execFileSync(process.execPath,[compiler,'lib/editor-drchat-settings.ts','lib/editor-publication-eligibility.ts','lib/editor-layout-v3-proposal.ts','lib/editor-drchat-view.ts','lib/editor-drchat-template.ts','lib/drchat-team-directory.ts','lib/drchat-operational-candidate.ts',
+execFileSync(process.execPath,[compiler,'lib/editor-drchat-settings.ts','lib/editor-publication-eligibility.ts','lib/editor-layout-v3-proposal.ts','lib/editor-drchat-view.ts','lib/editor-drchat-template.ts','lib/drchat-team-directory.ts','lib/drchat-operational-candidate.ts','lib/drchat-operational-payload.ts',
  '--target','ES2022','--module','commonjs','--strict','--skipLibCheck','--outDir',tmp],{cwd:root});
 const {default:lib}=await import(pathToFileURL(path.join(tmp,'editor-drchat-settings.js')).href);
 const {default:layout}=await import(pathToFileURL(path.join(tmp,'editor-layout-contract.js')).href);
@@ -20,6 +20,7 @@ const {default:view}=await import(pathToFileURL(path.join(tmp,'editor-drchat-vie
 const {default:template}=await import(pathToFileURL(path.join(tmp,'editor-drchat-template.js')).href);
 const {default:directory}=await import(pathToFileURL(path.join(tmp,'drchat-team-directory.js')).href);
 const {default:operational}=await import(pathToFileURL(path.join(tmp,'drchat-operational-candidate.js')).href);
+const {default:payload}=await import(pathToFileURL(path.join(tmp,'drchat-operational-payload.js')).href);
 after(()=>fs.rmSync(tmp,{recursive:true,force:true}));
 const today='2026-12-09';
 const range={start:'2026-05-26',end:'2026-05-31'};
@@ -215,4 +216,24 @@ test('published block selector rejects free filters and extra identifiers',()=>{
  {...valid,company_id:'company'},{...valid,team:['other']},{...valid,metric:'tme_media_seg'},{...valid,sql:'select 1'}]){
   assert.equal(operational.parseOperationalBlockSelector(value),null);
  }
+});
+
+test('operational payload is bound to selector and candidate, rejects extra fields and inconsistent totals',()=>{
+ const selector={dashboardId:'00000000-0000-4000-8000-000000000032',versionId:'00000000-0000-4000-8000-000000000132',blockId:'rate'};
+ const raw={version:1,...selector,metric:'taxa_conclusao_pct',dimension:'plataforma',start:'2026-11-09',end:'2026-12-08',
+ consultedAt:'2026-12-09T15:00:00Z',checkpoint:'2026-12-09T14:55:00Z',total:{observed:10,value:90},groups:[{key:'whatsapp',observed:9,value:100},{key:'webchat',observed:1,value:0}]};
+ const b={...draftBlock({dimension:'plataforma',range:{start:raw.start,end:raw.end},limit:'all'},{id:'rate',kind:'bar',metric:raw.metric}),id:'rate'};
+ const v=payload.buildOperationalView(b,raw,selector,today);
+ assert.equal(v.total,90);assert.equal(v.reference,90);assert.equal(v.sample,10);assert.equal(v.rows[0].name,'WhatsApp');
+ for(const bad of [
+ {...raw,blockId:'other'}, {...raw,metric:'tme_media_seg'}, {...raw,duration:12},
+ {...raw,checkpoint:'2026-12-09T14:29:00Z'}, {...raw,checkpoint:'2026-12-09T15:01:00Z'},
+ {...raw,total:{observed:10,value:50}}, {...raw,groups:raw.groups.slice(1)}, {...raw,groups:[raw.groups[0],raw.groups[0]]},
+ {...raw,groups:[{key:'team-a',observed:10,value:90}]}, {...raw,groups:[{key:'whatsapp',observed:10,value:90,agent:'secret'}]},
+ {...raw,start:'2026-11-08'}, {...raw,start:'2026-11-31'}
+ ])assert.throws(()=>payload.parseOperationalPayload(bad,selector));
+ assert.throws(()=>payload.buildOperationalView({...b,metric:'iniciadas'},raw,selector,today));
+ const empty={...raw,dimension:'total',groups:[],total:{observed:0,value:null}};
+ assert.equal(payload.parseOperationalPayload(empty,selector).total.value,null);
+ assert.throws(()=>payload.parseOperationalPayload({...empty,total:{observed:0,value:0}},selector));
 });

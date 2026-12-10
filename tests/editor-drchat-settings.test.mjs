@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'editor-drchat-settings-'));
 const compiler=createRequire(import.meta.url).resolve('typescript/lib/tsc.js');
-execFileSync(process.execPath,[compiler,'lib/editor-drchat-settings.ts','lib/editor-publication-eligibility.ts','lib/editor-layout-v3-proposal.ts','lib/editor-drchat-view.ts','lib/editor-drchat-template.ts','lib/drchat-team-directory.ts',
+execFileSync(process.execPath,[compiler,'lib/editor-drchat-settings.ts','lib/editor-publication-eligibility.ts','lib/editor-layout-v3-proposal.ts','lib/editor-drchat-view.ts','lib/editor-drchat-template.ts','lib/drchat-team-directory.ts','lib/drchat-operational-candidate.ts',
  '--target','ES2022','--module','commonjs','--strict','--skipLibCheck','--outDir',tmp],{cwd:root});
 const {default:lib}=await import(pathToFileURL(path.join(tmp,'editor-drchat-settings.js')).href);
 const {default:layout}=await import(pathToFileURL(path.join(tmp,'editor-layout-contract.js')).href);
@@ -19,6 +19,7 @@ const {default:v3}=await import(pathToFileURL(path.join(tmp,'editor-layout-v3-pr
 const {default:view}=await import(pathToFileURL(path.join(tmp,'editor-drchat-view.js')).href);
 const {default:template}=await import(pathToFileURL(path.join(tmp,'editor-drchat-template.js')).href);
 const {default:directory}=await import(pathToFileURL(path.join(tmp,'drchat-team-directory.js')).href);
+const {default:operational}=await import(pathToFileURL(path.join(tmp,'drchat-operational-candidate.js')).href);
 after(()=>fs.rmSync(tmp,{recursive:true,force:true}));
 const today='2026-12-09';
 const range={start:'2026-05-26',end:'2026-05-31'};
@@ -179,4 +180,39 @@ test('empty template has 12 valid blocks, nine KPIs, four unique queries, never 
 test('team directory fails closed on duplicates, extra fields, empty names and invalid identifiers',()=>{
  assert.deepEqual(directory.parseDrchatTeams([{id:'b',nome:'Equipe B'},{id:'a',nome:'Equipe A'}]).map(t=>t.id),['a','b']);
  for(const bad of [null,{},[{id:'x',nome:''}],[{id:' x',nome:'Equipe'}],[{id:'x',nome:'A'},{id:'x',nome:'B'}],[{id:'x',nome:'Equipe',company_id:'x'}]])assert.throws(()=>directory.parseDrchatTeams(bad));
+});
+
+test('operational candidate accepts quantitative reconciled scope for review without enabling publication',()=>{
+ const r={start:'2026-11-09',end:'2026-12-08'};
+ const draft=template.buildDrchatDashboardTemplate(r.start,r.end,today,'operational');
+ const eligible=draft.filter(b=>operational.DRCHAT_OPERATIONAL_CANDIDATE_METRICS.includes(b.metric)&&b.drchatConfig.dimension!=='equipe');
+ assert.equal(eligible.length,8);
+ const result=operational.reviewDrchatOperationalCandidate(eligible,today);
+ assert.equal(result.readyForReview,true);
+ assert.equal(result.plan.blocks.length,8);
+ assert.equal(result.plan.queryCount,3);
+ assert.equal(publication.assessEditorPublication(eligible).eligible,false);
+ assert.equal(operational.reviewDrchatOperationalCandidate(draft,today).readyForReview,false);
+ assert.deepEqual(operational.reviewDrchatOperationalCandidate(draft,today).issues.map(i=>i.code).sort(),
+ ['PROVISIONAL_DURATION','PROVISIONAL_DURATION','PROVISIONAL_DURATION','TEAM_SCOPE_NOT_RECONCILED']);
+ assert.equal(draft.length,12,'review never removes or mutates blocks');
+});
+test('operational candidate fails closed on invalid or out of scope layouts',()=>{
+ const r={start:'2026-11-09',end:'2026-12-08'};
+ const [b]=template.buildDrchatDashboardTemplate(r.start,r.end,today,'candidate');
+ const review=blocks=>operational.reviewDrchatOperationalCandidate(blocks,today);
+ for(const input of [null,[],[b,b],[{...b,metric:'agent_name'}],[{...b,sql:'select 1'}],
+ [{...b,title:' '}],[{...b,drchatConfig:{...b.drchatConfig,range:{start:'2026-11-08',end:r.end}}}],
+ [{...b,drchatConfig:{...b.drchatConfig,selection:{mode:'selected',ids:['team-a']}}}]]){
+  const result=review(input);assert.equal(result.readyForReview,false);assert.equal(result.plan,null);
+ }
+});
+test('published block selector rejects free filters and extra identifiers',()=>{
+ const valid={versionId:'00000000-0000-4000-8000-000000000001',blockId:'block-1'};
+ assert.deepEqual(operational.parseOperationalBlockSelector(valid),valid);
+ for(const value of [null,[],{...valid,versionId:'invalid'},{...valid,blockId:''},{...valid,blockId:' x'},
+ {...valid,blockId:'x\n'},{...valid,blockId:'x'.repeat(129)},{...valid,start:'2026-11-01'},
+ {...valid,company_id:'company'},{...valid,team:['other']},{...valid,metric:'tme_media_seg'},{...valid,sql:'select 1'}]){
+  assert.equal(operational.parseOperationalBlockSelector(value),null);
+ }
 });

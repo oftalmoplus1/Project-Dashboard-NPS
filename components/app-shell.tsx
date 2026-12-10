@@ -82,7 +82,7 @@ export default function AppShell({section,callView='overview',role,topic}:{secti
  useEffect(()=>{if(!themeReady)return;document.documentElement.dataset.theme=dark?'dark':'light';window.localStorage.setItem('dashboard-theme',dark?'dark':'light')},[dark,themeReady]);
  const hasTopic=Boolean(topic);
  const topicSlug=topic?.slug;
- useEffect(()=>{setOpenGroup(hasTopic?'Meus Dashboards':sections.find(s=>s.slug===section)?.group ?? 'Meus Dashboards')},[section,hasTopic,topicSlug]);
+ useEffect(()=>{setOpenGroup(hasTopic||section==='configuracoes'||role==='gestor'?'Meus Dashboards':sections.find(s=>s.slug===section)?.group ?? 'Meus Dashboards')},[section,hasTopic,topicSlug,role]);
  useEffect(()=>{
   let live=true;
   async function getTopics(){

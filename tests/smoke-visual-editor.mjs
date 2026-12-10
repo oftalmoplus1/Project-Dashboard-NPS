@@ -698,7 +698,7 @@ try {
   const manager={Cookie:'dashboard_tools_access_token=visual-manager'};
   const admin={Cookie:'dashboard_tools_access_token=visual-admin','Content-Type':'application/json'};
   assert.equal((await fetch(aclUrl,{headers:manager})).status,403);
-  if(!publishEnabled){assert.equal((await fetch(aclUrl,{headers:admin})).status,503);assert.equal(publicationCalls,0);return;}
+  if(!publishEnabled){assert.equal((await fetch(aclUrl,{headers:admin})).status,drchatEnabled?403:503);assert.equal(publicationCalls,0);return;}
   await context.addCookies([{name:'dashboard_tools_access_token',value:'visual-admin',domain:'127.0.0.1',path:'/',httpOnly:true,sameSite:'Lax'}]);
   savedBlocks=[];savedRevision++;
   await page.goto(editorUrl);

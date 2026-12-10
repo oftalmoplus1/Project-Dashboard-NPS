@@ -102,6 +102,15 @@ const upstream = createServer(async (req, res) => {
   layoutWrites++;
   return send(200, [{ revisao: savedRevision, blocos: savedBlocks }]);
  }
+ if(url.pathname==='/rest/v1/rpc/dashboard_drchat_listar_monitoramentos'&&req.method==='POST'){
+  let raw='';for await(const chunk of req)raw+=chunk;
+  if(raw!=='{}'){unexpectedQueries++;return send(400,{});}
+  if(!['Bearer visual-admin','Bearer visual-manager'].includes(token))return send(403,{});
+  const rows=[];
+  if(operationalAcl||token==='Bearer visual-admin')rows.push({id:publishedId,nome:'DrChat publicado',topicSlug:'call-center',topicName:'Call Center',position:5});
+  if(actualPublished&&(aclGranted||token==='Bearer visual-admin'))rows.push({id:draftId,nome:'Quantitativo',topicSlug:'call-center',topicName:'Call Center',position:6});
+  return send(200,rows);
+ }
  if(url.pathname==='/rest/v1/rpc/dashboard_editor_publicar_primeira_versao'&&req.method==='POST'){
   let raw='';for await(const chunk of req)raw+=chunk;
   const q=JSON.parse(raw);publicationCalls++;
@@ -728,6 +737,28 @@ try {
   await page.getByRole('button',{name:'Revogar',exact:true}).click();
   await page.getByRole('button',{name:'Conceder',exact:true}).waitFor();
   assert.equal(aclGranted,false);assert.equal(aclRevision,2);
+ });
+ await check('authorized published dashboards appear in Meus Dashboards and disappear after revocation',async()=>{
+  const route=origin+'/api/drchat/catalogo';
+  const manager={Cookie:'dashboard_tools_access_token=visual-manager'};
+  if(!drchatEnabled){assert.deepEqual(await (await fetch(route)).json(),{rows:[]});return;}
+  assert.equal((await fetch(route)).status,401);
+  assert.equal((await fetch(route+'?userId=other',{headers:manager})).status,400);
+  assert.equal((await fetch(route,{headers:manager})).status,200);
+  await context.addCookies([{name:'dashboard_tools_access_token',value:'visual-manager',domain:'127.0.0.1',path:'/',httpOnly:true,sameSite:'Lax'}]);
+  await page.goto(origin+'/configuracoes');
+  const menu=page.getByRole('navigation',{name:'Categorias'});
+  await menu.getByRole('link',{name:'Call Center · DrChat publicado',exact:true}).waitFor();
+  assert.equal(await menu.getByRole('link',{name:'Call Center · Quantitativo',exact:true}).count(),0);
+  await menu.getByRole('link',{name:'Call Center · DrChat publicado',exact:true}).click();
+  await page.waitForURL('**/monitoramento/drchat/'+publishedId);
+  await page.waitForFunction(()=>document.querySelectorAll('[data-testid="drchat-operational-block"]').length===3);
+  operationalAcl=false;
+  assert.deepEqual(await (await fetch(route,{headers:manager})).json(),{rows:[]});
+  await Promise.all([page.waitForResponse(response=>new URL(response.url()).pathname==='/api/drchat/catalogo'),page.getByRole('link',{name:'Voltar ao menu'}).click()]);
+  await page.waitForURL('**/configuracoes');
+  assert.equal(await menu.getByRole('link',{name:'Call Center · DrChat publicado',exact:true}).count(),0);
+  operationalAcl=true;
  });
  await check('no browser errors or unapproved operational queries', async () => {
   assert.deepEqual(errors, []);

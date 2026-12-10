@@ -1,0 +1,19 @@
+# DrChat — Homologação visual administrativa
+
+Data: 10/12/2026. Decisão do administrador: adiar homologação semântica das fórmulas e avançar diretamente para homologação visual. Adiamento não equivale a aprovação. TME, TMA e primeira resposta permanecem provisórios; nenhuma alteração de fórmula ou liberação de publicação operacional.
+
+## Evidências automatizadas
+Main 8e41bd91b0740422f76ccbc8027884f4408d002f, CI 48541665172 concluído success; job 149135083890 confirma lint, typecheck, build e smoke browser com gate V3 false/true. Logs: casos 5, 6, 20, 23 e 24 aprovados nas duas execuções (catálogo, rejeição de contrato inválido, propriedades e autosave, modelo, prévia deduplicada, tooltip, ausência de erros/consultas não autorizadas). Isso não comprova o deploy Coolify nem autenticação real.
+
+## Estado do incremental
+Auditoria agregada n8n registra 19 janelas, últimas 56428 (checkpoint 12:10 UTC, 86 lidos, 82 gravados, 4 iguais) e 56460 (checkpoint 12:25 UTC, 39 lidos, 34 gravados, 5 iguais), ambas succeeded, separadas por 15 minutos. Atraso 5,85 minutos na última execução. Forte evidência de operação periódica após recuperação manual; modo trigger não confirmado pela API de metadados (sem registros retornados, retenção desativada). Não modificar workflow. Conciliação quantitativa 30/30 dias aprovada para o recorte 09/11–08/12, não garantia universal de cobertura.
+
+## Homologação real (administrador)
+1. Confirmar versão da aplicação no Coolify igual ou descendente de 3c2f07d, e pipeline correspondente aprovado. V3 e equipes já instalados e posflight aprovado na etapa anterior. Não repetir SQL.
+2. No ambiente runtime do recurso atual, configurar DRCHAT_DRAFT_V3_ENABLED=true e DRCHAT_ADMIN_PREVIEW_ENABLED=true, salvar e redeploy. Usar acesso administrativo existente, nunca enviar tokens ou chaves. Não trocar flags em app legado. Se prévia falhar, desligar somente PREVIEW; não voltar para leitor legado se V3 salvo.
+3. Abrir Editor Visual e criar rascunho novo/vazio separado, nome sugerido Homologação DrChat. Não alterar dashboard existente. Clicar Adicionar modelo DrChat. Esperar status de salvamento sem alterações pendentes. Confirmar 12 componentes, 9 KPIs, 2 gráficos e 1 tabela. Período inicial fixo do modelo: 26–31/05/2026; manter para primeiro teste, não comparar com números de novembro/dezembro. Enviar captura do modo Pré-visualizar após carregamento (sem dados de usuários individuais).
+4. Em edição, alterar um KPI e um gráfico para 09/11–08/12/2026, todas equipes. Clicar Aplicar configuração DrChat, esperar autosave, voltar à prévia e recarregar página. Conferir persistência, seleção nominal, ordenação/limite e orientação. Para KPI iniciadas, referência quantitativa 24989 no snapshot conciliado; novos registros podem alterar total. Status e durações são estado atual. Não usar números de duração como aceite semântico. Em um gráfico verificar tooltip da linha branca pontilhada ao passar o mouse e foco por teclado; validar vertical/horizontal, N/A distinto de zero, duração superior a 24h sem reiniciar.
+5. Conferir leitura real admin, resposta 401 sem sessão e 403 para gestor de teste já autorizado apenas em seu escopo; não promover usuários nem conceder novos grants. Publicar permanece bloqueado para DrChat. Se erro: registrar mensagem/status e captura sem cookies, credenciais, dados pessoais ou console bruto. Não induzir falha na produção.
+6. Resultado de cada cenário: aprovado, falha ou não executado. Somente marcar homologação visual concluída com evidência de sessão real. Homologação de fórmulas adiada; publicação ainda depende de cobertura, semântica e ACL/renderer/SQL operacional. 
+
+Nenhuma mudança de código, variáveis de ambiente, workflows ou banco realizada nesta etapa pelo agente. Coolify não conectado; primeiro retorno necessário: captura do modelo novo em prévia ou mensagem de erro.

@@ -18,7 +18,7 @@ async function handle(request:Request,context:Context,mutate:boolean){
   const token=(await cookies()).get(SESSION_COOKIE)?.value;
   if(!token)return fail(401,'Sessão necessária.');
   if((await verifySupabaseUser(token))?.role!=='administrador')return fail(403,'Somente administradores.');
-  if(process.env.DRCHAT_OPERATIONAL_READ_ENABLED!=='true'||process.env.DRCHAT_OPERATIONAL_PUBLISH_ENABLED!=='true')return fail(503,'Gerenciamento desabilitado.');
+  if(process.env.DRCHAT_OPERATIONAL_READ_ENABLED!=='true')return fail(503,'Gerenciamento desabilitado.');
   let mutation:ReturnType<typeof parseAclMutation>=null;
   if(mutate){
    if(!allowedMutationOrigin(request))return fail(403,'Origem inválida.');

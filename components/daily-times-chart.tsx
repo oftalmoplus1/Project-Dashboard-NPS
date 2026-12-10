@@ -27,14 +27,16 @@ export default function DailyTimesChart(){
   catch(e){return {range:null,error:e instanceof Error?e.message:'Período inválido.'};}
  },[period,now,start,end]);
  const range=resolved?.range;
- const key=range?range.start+':'+range.end:'';
+ const rangeStart=range?.start;
+ const rangeEnd=range?.end;
+ const key=rangeStart&&rangeEnd?rangeStart+':'+rangeEnd:'';
  useEffect(()=>{
-  if(!range)return;
+  if(!rangeStart||!rangeEnd)return;
   const controller=new AbortController();let active=true;
   setLoading(true);setError('');setHovered(null);setSelected(null);setPointer(null);
   async function load(){
    try{
-    const result=await fetch('/api/chamadas/tempos-por-dia?start='+range!.start+'&end='+range!.end,{cache:'no-store',signal:controller.signal});
+    const result=await fetch('/api/chamadas/tempos-por-dia?start='+rangeStart+'&end='+rangeEnd,{cache:'no-store',signal:controller.signal});
     if(!result.ok){if((result.status===401||result.status===403)&&active)setSnapshot(null);throw new Error(result.status===401||result.status===403?'Sessão expirada ou acesso negado.':'Dados diários indisponíveis. Valide a função SQL no Supabase.');}
     const payload:unknown=await result.json();
     if(!payload||typeof payload!=='object'||!('rows' in payload)||!Array.isArray(payload.rows))
@@ -46,7 +48,7 @@ export default function DailyTimesChart(){
    finally{if(active)setLoading(false);}
   }
   void load();return()=>{active=false;controller.abort();};
- },[key]);
+ },[key,rangeStart,rangeEnd]);
  const rows=snapshot?.key===key?snapshot.rows:null;
  const tefVerified=snapshot?.key===key&&snapshot.semantics==='tef';
  const series=[

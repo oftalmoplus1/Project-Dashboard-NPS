@@ -6,7 +6,7 @@ type Metric=typeof DRCHAT_OPERATIONAL_CANDIDATE_METRICS[number];
 type Dimension='total'|'origem'|'plataforma';
 type Measure={observed:number;value:number|null};
 const names={contato:'Contato',empresa:'Empresa',sem_origem:'Sem origem',outra_origem:'Outra origem',whatsapp:'WhatsApp',webchat:'WebChat',sem_plataforma:'Sem plataforma',outra_plataforma:'Outra plataforma'};
-const groups={total:[],origem:['contato','empresa','sem_origem','outra_origem'],plataforma:['whatsapp','webchat','sem_plataforma','outra_plataforma']};
+const groups:Record<Dimension,string[]>={total:[],origem:['contato','empresa','sem_origem','outra_origem'],plataforma:['whatsapp','webchat','sem_plataforma','outra_plataforma']};
 export const OPERATIONAL_UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function exact(v:unknown,keys:string[]):v is Record<string,unknown>{
  return !!v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).sort().join(',')===keys.sort().join(',');

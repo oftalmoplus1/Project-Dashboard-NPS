@@ -16,8 +16,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: '20'
           cache: npm
@@ -42,7 +42,7 @@ jobs:
       - name: Validar API administrativa DrChat com Supabase simulado
         run: node tests/smoke-drchat-preview.mjs
       - name: Reutilizar navegador da versao fixada
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ~/.cache/ms-playwright
           key: chromium-headless-ubuntu24-playwright-1.56.1
@@ -64,7 +64,7 @@ jobs:
         run: PLAYWRIGHT_MODULE="$RUNNER_TEMP/callcenter-browser/node_modules/playwright/index.mjs" node tests/smoke-call-center-design.mjs
       - name: Guardar capturas da interface de teste
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: call-center-design-${{ github.sha }}
           path: artifacts/call-center-design
@@ -97,7 +97,7 @@ jobs:
       PGDATABASE: dashboard_drafts_ci
       PGPASSWORD: ci-postgres-only
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Preparar cliente PostgreSQL
         run: |
           if ! command -v psql >/dev/null 2>&1; then

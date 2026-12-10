@@ -1,4 +1,4 @@
-import { annualRanges, isCivilDate, parseAggregateRows, sumCounts, type AggregateRow, type CallCounts, type ChartMetric } from './call-chart-data';
+import { annualRanges, isCivilDate, parseAggregateRows, sumCounts, type CallCounts, type ChartMetric } from './call-chart-data';
 
 export function comparableCutoff(year: number, asOf: string): string {
   if (!isCivilDate(asOf) || !Number.isInteger(year) || year < 1900 || year > Number(asOf.slice(0, 4))) {

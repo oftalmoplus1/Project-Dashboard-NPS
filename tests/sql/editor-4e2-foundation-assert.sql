@@ -12,6 +12,7 @@ BEGIN
 END $$;
 
 \ir ../../docs/sql/editor_visual_fase4e2_estrutura_PROPOSTA.sql
+\ir ../../docs/sql/drchat_fase8a_publicacao_preflight_READONLY.sql
 
 DO $$
 DECLARE v_versao uuid;

@@ -12,6 +12,7 @@ BEGIN
 END
 $guard$;
 BEGIN;
+GRANT EXECUTE ON FUNCTION dashboard_catalog.drchat_listar_monitoramentos(),public.dashboard_drchat_listar_monitoramentos() TO authenticated;
 GRANT EXECUTE ON FUNCTION dashboard_catalog.publicar_primeira_versao(uuid,bigint,bigint),public.dashboard_editor_publicar_primeira_versao(uuid,bigint,bigint),
  dashboard_catalog.drchat_acl_ler(uuid),public.dashboard_drchat_acl_ler(uuid),dashboard_catalog.drchat_acl_alterar(uuid,uuid,boolean,bigint),public.dashboard_drchat_acl_alterar(uuid,uuid,boolean,bigint),
  dashboard_private.drchat_indicador_operacional(uuid,uuid,text),public.dashboard_drchat_indicador_operacional(uuid,uuid,text) TO authenticated;
@@ -21,6 +22,8 @@ INSERT INTO drchat.conversas(id,company_id,status,created_at,synced_at,channel_p
  ('pub2','tenant-test',ARRAY['PENDING'],'2026-12-08 20:00Z',now(),'WebChat','Empresa');
 INSERT INTO dashboard_catalog.dashboards(id,nome,estado,codigo,criado_por)
 VALUES ('00000000-0000-4000-8000-000000000033','Fixture publicacao DrChat','rascunho',NULL,'00000000-0000-4000-8000-000000000001');
+INSERT INTO dashboard_catalog.topico_dashboards(topico_id,dashboard_id,posicao,vinculado_por)
+VALUES('00000000-0000-4000-8000-000000000010','00000000-0000-4000-8000-000000000033',99,'00000000-0000-4000-8000-000000000001');
 INSERT INTO dashboard_catalog.editor_layout_rascunhos(dashboard_id,revisao,blocos,atualizado_por)
 VALUES('00000000-0000-4000-8000-000000000033',7,
  '[{"id":"count","kind":"kpi","title":"Iniciadas","x":0,"y":0,"w":4,"h":2,"source":"drchat_conversas","metric":"iniciadas","chartOrientation":"vertical","text":"","drchatConfig":{"version":1,"range":{"start":"2026-11-09","end":"2026-12-08"},"selection":{"mode":"all"},"dimension":"total"}}]',
@@ -88,6 +91,7 @@ BEGIN
  IF public.dashboard_drchat_indicador_operacional('00000000-0000-4000-8000-000000000033',v,'rate')->'total' IS DISTINCT FROM '{"observed":2,"value":50}'::jsonb THEN RAISE EXCEPTION 'Taxa operacional divergente'; END IF;
  IF public.dashboard_drchat_indicador_operacional('00000000-0000-4000-8000-000000000033',v,'platform')->'groups' IS DISTINCT FROM '[{"key":"webchat","observed":1,"value":1},{"key":"whatsapp","observed":1,"value":1}]'::jsonb THEN RAISE EXCEPTION 'Plataforma operacional divergente'; END IF;
  IF public.dashboard_drchat_indicador_operacional('00000000-0000-4000-8000-000000000033',v,'origin')->'groups' IS DISTINCT FROM '[{"key":"contato","observed":1,"value":1},{"key":"empresa","observed":1,"value":1}]'::jsonb THEN RAISE EXCEPTION 'Origem operacional divergente'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(public.dashboard_drchat_listar_monitoramentos()) r WHERE r->>'id'='00000000-0000-4000-8000-000000000033') THEN RAISE EXCEPTION 'Admin nao descobriu publicado'; END IF;
  j:=public.dashboard_drchat_acl_ler('00000000-0000-4000-8000-000000000033');
  IF j->>'revision'<>'0' OR EXISTS(SELECT 1 FROM jsonb_array_elements(j->'users') u WHERE u->'granted'='true'::jsonb) THEN RAISE EXCEPTION 'ACL automatica inesperada'; END IF;
  BEGIN
@@ -100,6 +104,7 @@ SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002'
 DO $test$
 BEGIN
  BEGIN
+  IF jsonb_array_length(public.dashboard_drchat_listar_monitoramentos())<>0 THEN RAISE EXCEPTION 'Catalogo vazou sem ACL'; END IF;
   PERFORM public.dashboard_drchat_acl_alterar('00000000-0000-4000-8000-000000000033','00000000-0000-4000-8000-000000000002',true,0);
   RAISE EXCEPTION 'Gestor concedeu acesso';
  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
@@ -123,6 +128,7 @@ $test$;
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',true);
 DO $test$
 BEGIN
+ IF jsonb_array_length(public.dashboard_drchat_listar_monitoramentos())<>1 THEN RAISE EXCEPTION 'Gestor autorizado sem catalogo'; END IF;
  IF public.dashboard_drchat_indicador_operacional('00000000-0000-4000-8000-000000000033',current_setting('drchat_test.version')::uuid,'count')->'total' IS DISTINCT FROM '{"observed":2,"value":2}'::jsonb THEN RAISE EXCEPTION 'Gestor autorizado sem leitura'; END IF;
 END
 $test$;
@@ -135,6 +141,7 @@ $test$;
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',true);
 DO $test$
 BEGIN
+ IF jsonb_array_length(public.dashboard_drchat_listar_monitoramentos())<>0 THEN RAISE EXCEPTION 'Revogacao ignorada no catalogo'; END IF;
  BEGIN
   PERFORM public.dashboard_drchat_indicador_operacional('00000000-0000-4000-8000-000000000033',current_setting('drchat_test.version')::uuid,'count');
   RAISE EXCEPTION 'Revogacao ignorada';
@@ -151,6 +158,8 @@ BEGIN
 END
 $test$;
 ROLLBACK;
+DROP FUNCTION public.dashboard_drchat_listar_monitoramentos();
+DROP FUNCTION dashboard_catalog.drchat_listar_monitoramentos();
 DROP FUNCTION public.dashboard_drchat_acl_ler(uuid),public.dashboard_drchat_acl_alterar(uuid,uuid,boolean,bigint);
 DROP FUNCTION dashboard_catalog.drchat_acl_ler(uuid),dashboard_catalog.drchat_acl_alterar(uuid,uuid,boolean,bigint);
 DROP FUNCTION public.dashboard_editor_publicar_primeira_versao(uuid,bigint,bigint);

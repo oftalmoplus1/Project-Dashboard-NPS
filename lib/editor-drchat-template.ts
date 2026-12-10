@@ -23,3 +23,11 @@ export function buildDrchatDashboardTemplate(start:string,end:string,today:strin
   drchatConfig:{...config,dimension,sortBy:'metric',direction:'desc',limit:'all'}});
  return parseEditorDraftV3(blocks,today);
 }
+
+/** Modelo quantitativo separado: somente rascunho novo e vazio. */
+export function buildDrchatOperationalTemplate(today:string,idPrefix:string):VisualBlock[]|null{
+ const template=buildDrchatDashboardTemplate('2026-11-09','2026-12-08',today,idPrefix);
+ if(!template)return null;
+ const blocks=template.filter(b=>b.metric!=='tme_media_seg'&&b.metric!=='tma_media_seg'&&b.metric!=='resposta_media_seg'&&b.drchatConfig?.dimension!=='equipe').map(b=>b.kind==='bar'?{...b,x:0,y:4,w:12}:b.kind==='table'?{...b,y:9}:b);
+ return parseEditorDraftV3(blocks,today);
+}

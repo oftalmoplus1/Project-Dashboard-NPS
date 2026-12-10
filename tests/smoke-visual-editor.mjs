@@ -16,6 +16,13 @@ const drafts = [
  { id: publishedId, nome: 'Dashboard publicado', descricao: '', estado: 'publicado',
    topico_slug: 'call-center', topico_nome: 'Call Center', criado_em: '2026-11-24T12:00:00Z' }
 ];
+const operationalVersion='00000000-0000-4000-8000-000000000188';
+const operationalBlocks=[
+ {id:'op-count',kind:'kpi',title:'Iniciadas',x:0,y:0,w:4,h:2,metric:'iniciadas',drchatConfig:{dimension:'total'}},
+ {id:'op-rate',kind:'kpi',title:'Conclusão',x:4,y:0,w:4,h:2,metric:'taxa_conclusao_pct',drchatConfig:{dimension:'total'}},
+ {id:'op-platform',kind:'bar',title:'Plataforma',x:0,y:2,w:6,h:5,metric:'iniciadas',drchatConfig:{dimension:'plataforma',sortBy:'metric',direction:'desc',limit:'all'}}
+].map(b=>({...b,source:'drchat_conversas',text:'',chartOrientation:'vertical',drchatConfig:{version:1,range:{start:'2026-11-09',end:'2026-12-08'},selection:{mode:'all'},...b.drchatConfig}}));
+let operationalAcl=true,operationalCalls=0,operationalBad=false;
 let teamCalls = 0;
 let drchatCalls = 0;
 let drchatFailure = false;
@@ -92,6 +99,24 @@ const upstream = createServer(async (req, res) => {
   layoutWrites++;
   return send(200, [{ revisao: savedRevision, blocos: savedBlocks }]);
  }
+ if(url.pathname==='/rest/v1/rpc/dashboard_editor_versao_ativa'&&req.method==='POST'){
+  let raw='';for await(const chunk of req)raw+=chunk;
+  const q=JSON.parse(raw);
+  if(q.p_dashboard_id!==publishedId||!operationalAcl)return send(200,[]);
+  if(!['Bearer visual-admin','Bearer visual-manager'].includes(token))return send(403,{});
+  return send(200,[{versao_id:operationalVersion,numero:1,revisao_publicacao:1,blocos:operationalBlocks}]);
+ }
+ if(url.pathname==='/rest/v1/rpc/dashboard_drchat_indicador_operacional'&&req.method==='POST'){
+  operationalCalls++;
+  let raw='';for await(const chunk of req)raw+=chunk;
+  const q=JSON.parse(raw);
+  if(Object.keys(q).sort().join(',')!=='p_bloco_id,p_dashboard_id,p_versao_id'){unexpectedQueries++;return send(400,{});}
+  const b=operationalBlocks.find(b=>b.id===q.p_bloco_id);
+  if(!operationalAcl||!['Bearer visual-admin','Bearer visual-manager'].includes(token)||q.p_dashboard_id!==publishedId||q.p_versao_id!==operationalVersion||!b)return send(403,{});
+  const t=new Date();
+  return send(200,{version:1,dashboardId:publishedId,versionId:operationalVersion,blockId:b.id,metric:b.metric,dimension:b.drchatConfig.dimension,start:'2026-11-09',end:'2026-12-08',
+   consultedAt:t.toISOString(),checkpoint:new Date(t.getTime()-300000).toISOString(),total:{observed:4,value:operationalBad?999:b.metric==='taxa_conclusao_pct'?75:4},groups:b.kind==='bar'?[{key:'whatsapp',observed:3,value:3},{key:'webchat',observed:1,value:1}]:[]});
+ }
  if (url.pathname === '/rest/v1/rpc/dashboard_drchat_equipes_administrativas' && req.method==='POST') {
   if(token!=='Bearer visual-admin'||!drchatEnabled)return send(403,{code:'42501'});
   let raw='';for await(const chunk of req)raw+=chunk;
@@ -148,6 +173,7 @@ const app = spawn(process.execPath,
   SUPABASE_PUBLISHABLE_KEY: 'visual-test-only', APP_ORIGIN: origin,
   DRCHAT_DRAFT_V3_ENABLED:drchatEnabled?'true':'false',
   DRCHAT_ADMIN_PREVIEW_ENABLED:drchatEnabled?'true':'false',
+  DRCHAT_OPERATIONAL_READ_ENABLED:drchatEnabled?'true':'false',
  }, stdio: ['ignore', 'pipe', 'pipe'] }
 );
 let logs = '';
@@ -603,6 +629,43 @@ try {
   await page.getByRole('button',{name:'Voltar à edição'}).click();
   assert.equal(await page.getByTestId('editor-drchat-preview').count(),0);
   assert.equal(layoutWrites,before);
+ });
+ await check('operational monitor uses published version, rejects forged filters and clears revoked access',async()=>{
+  const route=origin+'/api/drchat/operacional/'+publishedId+'?'+new URLSearchParams({versionId:operationalVersion,blockId:'op-count'});
+  const manager={Cookie:'dashboard_tools_access_token=visual-manager'};
+  assert.equal((await fetch(route)).status,401);
+  const before=operationalCalls;
+  if(!drchatEnabled){
+   assert.equal((await fetch(route,{headers:manager})).status,503);
+   assert.equal(operationalCalls,before);return;
+  }
+  for(const extra of ['&start=2026-11-10','&team=other','&metric=tme_media_seg','&blockId=op-rate']){
+   assert.equal((await fetch(route+extra,{headers:manager})).status,400);
+  }
+  assert.equal(operationalCalls,before);
+  const result=await fetch(route,{headers:manager});
+  assert.equal(result.status,200);assert.match(result.headers.get('cache-control'),/no-store/);
+  assert.equal((await result.json()).total.value,4);
+  operationalBad=true;
+  assert.equal((await fetch(route,{headers:manager})).status,502);
+  operationalBad=false;
+  const writes=layoutWrites,diagnostic=drchatCalls;
+  await context.addCookies([{name:'dashboard_tools_access_token',value:'visual-manager',domain:'127.0.0.1',path:'/',httpOnly:true,sameSite:'Lax'}]);
+  await page.goto(origin+'/monitoramento/drchat/'+publishedId);
+  await page.waitForFunction(()=>document.querySelectorAll('[data-testid="drchat-operational-block"]').length===3);
+  assert.match(await page.getByTestId('drchat-operational-block').nth(1).innerText(),/75%/);
+  const line=page.getByTestId('drchat-average-line').first();
+  await line.focus();
+  assert.equal(await line.locator('g').evaluate(el=>getComputedStyle(el).opacity),'1');
+  operationalAcl=false;
+  await page.getByRole('button',{name:'Atualizar',exact:true}).click();
+  await page.getByRole('alert').filter({hasText:/Nenhum dado anterior/}).waitFor();
+  assert.equal(await page.getByTestId('drchat-operational-block').count(),0);
+  assert.equal((await fetch(route,{headers:manager})).status,404);
+  operationalAcl=true;
+  await page.getByRole('button',{name:'Atualizar',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelectorAll('[data-testid="drchat-operational-block"]').length===3);
+  assert.equal(layoutWrites,writes);assert.equal(drchatCalls,diagnostic);
  });
  await check('no browser errors or unapproved operational queries', async () => {
   assert.deepEqual(errors, []);

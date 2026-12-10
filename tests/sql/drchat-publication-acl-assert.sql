@@ -91,7 +91,7 @@ BEGIN
  IF public.dashboard_drchat_indicador_operacional('00000000-0000-4000-8000-000000000033',v,'rate')->'total' IS DISTINCT FROM '{"observed":2,"value":50}'::jsonb THEN RAISE EXCEPTION 'Taxa operacional divergente'; END IF;
  IF public.dashboard_drchat_indicador_operacional('00000000-0000-4000-8000-000000000033',v,'platform')->'groups' IS DISTINCT FROM '[{"key":"webchat","observed":1,"value":1},{"key":"whatsapp","observed":1,"value":1}]'::jsonb THEN RAISE EXCEPTION 'Plataforma operacional divergente'; END IF;
  IF public.dashboard_drchat_indicador_operacional('00000000-0000-4000-8000-000000000033',v,'origin')->'groups' IS DISTINCT FROM '[{"key":"contato","observed":1,"value":1},{"key":"empresa","observed":1,"value":1}]'::jsonb THEN RAISE EXCEPTION 'Origem operacional divergente'; END IF;
- IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(public.dashboard_drchat_listar_monitoramentos()) r WHERE r->>'id'='00000000-0000-4000-8000-000000000033') THEN RAISE EXCEPTION 'Admin nao descobriu publicado'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(public.dashboard_drchat_listar_monitoramentos()) AS item WHERE item->>'id'='00000000-0000-4000-8000-000000000033') THEN RAISE EXCEPTION 'Admin nao descobriu publicado'; END IF;
  j:=public.dashboard_drchat_acl_ler('00000000-0000-4000-8000-000000000033');
  IF j->>'revision'<>'0' OR EXISTS(SELECT 1 FROM jsonb_array_elements(j->'users') u WHERE u->'granted'='true'::jsonb) THEN RAISE EXCEPTION 'ACL automatica inesperada'; END IF;
  BEGIN

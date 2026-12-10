@@ -1,5 +1,6 @@
 'use client';
 import {useEffect,useState} from 'react';
+import Link from 'next/link';
 import {reviewDrchatOperationalCandidate,parseOperationalBlockSelector} from '@/lib/drchat-operational-candidate';
 import {buildOperationalView} from '@/lib/drchat-operational-payload';
 import {localToday} from '@/lib/call-chart-data';
@@ -11,7 +12,7 @@ import styles from './dashboard-visual-editor.module.css';
 type Snapshot={version:number;blocks:{block:VisualBlock;view:DrchatView}[];checkpoint:string};
 type State={cycle:number;status:'loading'}|{cycle:number;status:'error'}|{cycle:number;status:'ready';snapshot:Snapshot};
 const formatTime=(date:string)=>new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'}).format(new Date(date));
-export default function DrchatOperationalMonitor({dashboardId}:{dashboardId:string}){
+export default function DrchatOperationalMonitor({dashboardId,canManagePermissions}:{dashboardId:string;canManagePermissions:boolean}){
  const [cycle,setCycle]=useState(0);
  const [state,setState]=useState<State>({cycle:0,status:'loading'});
  const visible=state.cycle===cycle?state:null;
@@ -60,6 +61,7 @@ export default function DrchatOperationalMonitor({dashboardId}:{dashboardId:stri
  return <main className={styles.drchatMonitor}>
   <header className={styles.drchatMonitorHeader}><div><h1>Atendimento Digital — DrChat</h1>
    {visible?.status==='ready'&&<p>Versão {visible.snapshot.version} · Dados atualizados até {formatTime(visible.snapshot.checkpoint)} · São Paulo</p>}</div>
+   {canManagePermissions&&visible?.status==='ready'&&<Link href={'/monitoramento/drchat/'+encodeURIComponent(dashboardId)+'/permissoes'}>Permissões</Link>}
    <button type="button" onClick={()=>setCycle(v=>v+1)} disabled={!visible||visible.status==='loading'}>Atualizar</button>
   </header>
   {!visible||visible.status==='loading'?<p role="status">Consultando versão publicada...</p>:visible.status==='error'?<p role="alert">Dashboard indisponível ou acesso não autorizado. Nenhum dado anterior será exibido.</p>:

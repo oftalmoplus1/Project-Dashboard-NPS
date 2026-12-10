@@ -11,19 +11,20 @@ function Bars({view,horizontal}:{view:DrchatView;horizontal:boolean}){
  const {rows,metric,reference,referenceLabel}=view;
  const max=Math.max(1,...rows.map(r=>r.value??0),reference??0);
  const width=horizontal?640:Math.max(420,rows.length*82+45);
- const height=horizontal?Math.max(110,rows.length*32+45):240;
- const left=horizontal?165:35,right=width-55,top=12,bottom=height-47;
+ const height=horizontal?Math.max(110,rows.length*32+65):210;
+ const left=horizontal?165:35,right=width-55,top=18,bottom=height-47;
  const x=(v:number)=>left+(right-left)*v/max;
  const y=(v:number)=>bottom-(bottom-top)*v/max;
  const refText=reference===null?'':referenceLabel+': '+formatDrchatMetric(metric,reference);
- return <div className={styles.snapshotScroll}>
-  <svg role="img" aria-labelledby={titleId} viewBox={'0 0 '+width+' '+height} style={{minWidth:horizontal?500:width,width:'100%',display:'block'}}>
+ return <div className={styles.drchatChartArea} data-testid="drchat-chart-area">
+  <svg role="img" aria-labelledby={titleId} viewBox={'0 0 '+width+' '+height} className={styles.drchatChartSvg} style={{minWidth:!horizontal&&rows.length>6?rows.length*65:undefined,minHeight:horizontal&&rows.length>4?rows.length*24+45:undefined}}>
    <title id={titleId}>{view.label+' por grupo. '+refText}</title>
    <line x1={left} x2={right} y1={bottom} y2={bottom} stroke="currentColor" opacity=".3"/>
    {rows.map((r,i)=>{
     const value=r.value,formatted=formatDrchatMetric(metric,value);
     const cx=left+(i+.5)*(right-left)/rows.length,cy=top+i*32;
-    const short=r.name.length>19?r.name.slice(0,18)+'…':r.name;
+    const nameLimit=horizontal?19:12;
+    const short=r.name.length>nameLimit?r.name.slice(0,nameLimit-1)+'…':r.name;
     return <g key={r.key}>
      <title>{r.name+': '+formatted+(r.sample===null?'':' · n='+r.sample)}</title>
      {horizontal?<><text x={left-7} y={cy+16} textAnchor="end" fill="currentColor" fontSize="10">{short}</text>
@@ -44,7 +45,6 @@ function Bars({view,horizontal}:{view:DrchatView;horizontal:boolean}){
     </g>
    </g>}
   </svg>
-  {reference!==null&&<p className={styles.snapshotFoot}>{refText}</p>}
  </div>;
 }
 export default function EditorDrchatBlock({block,state}:{block:VisualBlock;state:DrchatPreviewState}){
@@ -53,16 +53,23 @@ export default function EditorDrchatBlock({block,state}:{block:VisualBlock;state
  if(state.status!=='ready')return <p role="alert" className={styles.snapshotError}>Prévia DrChat indisponível. Nenhum valor anterior será exibido.</p>;
  let view:DrchatView;
  try{view=buildDrchatView(block,state.data,localToday(new Date()));}catch{return <p role="alert" className={styles.snapshotError}>Dados DrChat inconsistentes.</p>;}
- return <div className={styles.snapshotContainer} data-testid="editor-drchat-preview">
-  <p className={styles.snapshotMeta}><strong>Prévia provisória · não publicável</strong><span>{view.range.start} a {view.range.end} · estado atual</span></p>
-  <p className={styles.snapshotFoot}>Cobertura incompleta; ausência de registros não comprova zero operacional. Durações não homologadas.</p>
-  {block.kind==='kpi'?<div className={styles.snapshotKpis}><div className={styles.snapshotKpi}>
-   <strong>{formatDrchatMetric(view.metric,view.total)}</strong><span>{view.label}{view.sample===null?'':' · n='+view.sample}</span>
-  </div></div>:view.rows.length===0?<p className={styles.snapshotMessage}>Nenhum grupo observado no período.</p>:block.kind==='table'?
+ const provisional='Prévia provisória · não publicável';
+ const period=view.range.start+' a '+view.range.end+' · estado atual';
+ if(block.kind==='kpi')return <div className={styles.drchatKpiContainer} data-testid="editor-drchat-preview">
+  <div className={styles.drchatKpiMeta}><strong title={provisional}>{provisional}</strong><span title={period}>{period}</span></div>
+  <strong className={styles.drchatKpiValue} title={view.label}>{formatDrchatMetric(view.metric,view.total)}</strong>
+  <div className={styles.drchatKpiDetail}>
+   <span>{view.sample===null?view.observedCount+' conversas observadas':'Amostra: '+view.sample}</span>
+   {view.metric.endsWith('_media_seg')&&<span title="Durações não homologadas">Duração provisória</span>}
+  </div>
+ </div>;
+ return <div className={styles.drchatGroupedContainer} data-testid="editor-drchat-preview">
+  <p className={styles.snapshotMeta}><strong>{provisional}</strong><span>{period}</span></p>
+  <p className={styles.drchatGroupWarning}>Cobertura não homologada para publicação · durações provisórias.</p>
+  {view.rows.length===0?<p className={styles.snapshotMessage}>Nenhum grupo observado no período.</p>:block.kind==='table'?
    <div className={styles.snapshotScroll}><table className={styles.snapshotTable}><thead><tr><th>Grupo</th><th>{view.label}</th><th>Amostra</th></tr></thead><tbody>
     {view.rows.map(r=><tr key={r.key}><th scope="row">{r.name}</th><td>{formatDrchatMetric(view.metric,r.value)}</td><td>{r.sample??'—'}</td></tr>)}
    </tbody></table></div>:<Bars view={view} horizontal={block.chartOrientation==='horizontal'}/>}
-  <p className={styles.snapshotFoot}>Total da coorte: {formatDrchatMetric(view.metric,view.total)} · {view.observedCount} conversas observadas.
-   {block.kind!=='kpi'?' '+view.rows.length+' de '+view.groupCount+' grupos.':''}</p>
+  <p className={styles.drchatGroupFoot}>Total da coorte: {formatDrchatMetric(view.metric,view.total)} · {view.observedCount} conversas observadas. {view.rows.length} de {view.groupCount} grupos.</p>
  </div>;
 }

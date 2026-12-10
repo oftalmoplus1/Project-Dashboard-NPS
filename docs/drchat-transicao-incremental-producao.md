@@ -1,0 +1,13 @@
+# DrChat — transição histórica para incremental em produção
+
+Data: 10/12/2026. Main confirmada no merge 3c2f07ded551e82e3c2d9b2aaec5022aceeec7b6, CI 48343277981 success. A aprovação do posflight da instalação V3 e do catálogo de equipes foi comunicada na etapa anterior. Coolify/deploy e sessão JWT real não verificados.
+
+## Transição efetivamente realizada
+- Execução 56343 do controlador: checkpoint histórico 2026-12-09T03:00:00Z, status complete, motivo HISTORICAL_LIMIT, zero janelas, incremental inicialmente nulo, nenhuma reserva ativa segundo a validação do controlador. Conferência de execuções running/new/waiting sem resultados. Controlador TOWWcR0owMKFw8TG despublicado, worker ZolIc6M9F95Sc5xZ despublicado; ambos verificados inativos.
+- Versão incremental a4ef61c7-2807-4248-a8d7-108440f0e3bc. Execução manual real 56345: 09/12 03:00Z–05:00Z, 9 esperados/lidos/gravados, uma página, checkpoint final 05:00Z, status succeeded. Primeiro início coincide exatamente com checkpoint histórico.
+- Execução 56346: 09/12 04:59Z–06:59Z, 12 esperados/lidos/gravados, uma página, checkpoint final 06:59Z, status succeeded. Sobreposição de 1 min; histórico preservado, lease incremental liberado pelo validador final.
+- Incremental X2utf6LVhcG9JpDc publicado e confirmado ativo na versão acima; schedule 15 min, watermark 5 min, janela adaptativa até 120 min, misfire skip. Workflow equipes eLVGEMK7M9ApGhWA permanece ativo e inalterado. Histórico permanece inativo. Nenhuma alteração de código ou SQL produtivo nesta transição.
+- Auditoria agregada n8n: IDs 281,282,283 na tabela existente. Sem dados individuais. Não confundir duas execuções manuais homologadas com observação de execução agendada: primeira execução agendada ainda não conferida. Lag na segunda execução ~1728 minutos. Não declarar sincronização em dia.
+
+## Próximos passos
+Verificar execução agendada, progresso até watermark, falhas e leases; reconciliar relatório DrChat com mesmo período, fuso, coorte, filtros e status. Não presumir equivalência semântica de TME/TMA. A margem de 5 minutos não garante completude de eventos tardios. Monitorar lag e falhas, avaliar recuperação/circuit breaker antes de publicação. Não reativar histórico após início incremental. Coolify: confirmar versão compatível em todas as instâncias; DRCHAT_DRAFT_V3_ENABLED=true e DRCHAT_ADMIN_PREVIEW_ENABLED=true somente após confirmação do deploy e em contexto administrativo autorizado. Testar sessão real, seleção nominal, autosave/reload, renderizadores e bloqueio de publicação em rascunho novo. Não ativar publicação operacional até conciliação, ACL/renderer de monitoramento e SQL de publicação homologados.

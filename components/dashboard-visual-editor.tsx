@@ -19,10 +19,11 @@ import EditorQueueSnapshotBlock from './editor-queue-snapshot-block';
 import { DEFAULT_QUEUE_SETTINGS, type QueueViewSettings, type QueueSortField, type QueueLimit } from '@/lib/editor-queue-settings';
 import EditorDrchatProperties from './editor-drchat-properties';
 import EditorDrchatBlock from './editor-drchat-block';
-import {buildDrchatDashboardTemplate} from '@/lib/editor-drchat-template';
+import {buildDrchatDashboardTemplate,buildDrchatOperationalTemplate} from '@/lib/editor-drchat-template';
 import {useEditorDrchatPreview,type DrchatPreviewState} from './use-editor-drchat-preview';
 import { parseDrchatComponentConfig } from '@/lib/editor-drchat-settings';
 import { localToday } from '@/lib/call-chart-data';
+import {reviewDrchatOperationalCandidate} from '@/lib/drchat-operational-candidate';
 import { assessEditorPublication } from '@/lib/editor-publication-eligibility';
 
 type DashboardInfo = { id: string; nome: string; topicoNome: string };
@@ -103,13 +104,15 @@ function BlockContent({ block, snapshot, drchat }: { block: VisualBlock; snapsho
 /**
  * Fase 3B: config drafts only. Server confirms every save and never publishes.
  */
-export default function DashboardVisualEditor({ dashboard, drchatEnabled, drchatPreviewEnabled }: { dashboard: DashboardInfo; drchatEnabled:boolean;drchatPreviewEnabled:boolean }) {
+export default function DashboardVisualEditor({ dashboard, drchatEnabled, drchatPreviewEnabled,drchatPublicationEnabled }: { dashboard: DashboardInfo; drchatEnabled:boolean;drchatPreviewEnabled:boolean;drchatPublicationEnabled:boolean }) {
  const [blocks, setBlocks] = useState<VisualBlock[]>([]);
  const [past, setPast] = useState<VisualBlock[][]>([]);
  const [future, setFuture] = useState<VisualBlock[][]>([]);
  const [selectedId, setSelectedId] = useState<string | null>(null);
  const [preview, setPreview] = useState(false);
  const [feedback, setFeedback] = useState('');
+ const [publicationState,setPublicationState]=useState<'idle'|'sending'|'uncertain'>('idle');
+ const publishLock=useRef(false);
  const canvasRef = useRef<HTMLDivElement>(null);
  const dragged = useRef<Dragged | null>(null);
  const resizeSession = useRef<ResizeSession | null>(null);
@@ -127,7 +130,27 @@ export default function DashboardVisualEditor({ dashboard, drchatEnabled, drchat
  },drchatEnabled);
  const selected = useMemo(() => blocks.find(block => block.id === selectedId) ?? null, [blocks, selectedId]);
  // This is a diagnostic only; the authenticated server must revalidate before publication.
- const publicationAssessment = useMemo(() => assessEditorPublication(blocks), [blocks]);
+ const publicationAssessment = useMemo(() => {
+  const base=assessEditorPublication(blocks);
+  if(!drchatPublicationEnabled||!blocks.some(b=>b.source==='drchat_conversas'))return base;
+  const candidate=reviewDrchatOperationalCandidate(blocks,localToday(new Date()));
+  if(candidate.readyForReview)return {...base,eligible:true,blockedComponents:0,issues:[]};
+  const messages={INVALID_LAYOUT:'Layout inválido.',EMPTY_LAYOUT:'Adicione componentes.',UNSUPPORTED_BLOCK:'Componente fora do escopo quantitativo DrChat.',PROVISIONAL_DURATION:'Duração provisória: não publicável.',OUTSIDE_RECONCILED_RANGE:'Período fora de 09/11 a 08/12/2026.',TEAM_SCOPE_NOT_RECONCILED:'Seleção ou agrupamento por equipe ainda não homologado.'};
+  return {...base,eligible:false,blockedComponents:new Set(candidate.issues.map(i=>i.blockId).filter(Boolean)).size,issues:candidate.issues.map(i=>({...i,blockTitle:blocks.find(b=>b.id===i.blockId)?.title??null,message:messages[i.code]}))};
+ },[blocks,drchatPublicationEnabled]);
+ const canPublish=drchatPublicationEnabled&&publicationAssessment.eligible&&autosave.status==='ready'&&!autosave.dirty&&(autosave.revision??0)>0&&publicationState==='idle';
+ async function publish(){
+  if(!canPublish||publishLock.current||autosave.revision===null)return;
+  if(!window.confirm('Publicar a versão quantitativa salva? O rascunho ficará somente leitura e nenhum gestor receberá acesso automaticamente.'))return;
+  publishLock.current=true;setPublicationState('sending');
+  try{
+   const response=await fetch('/api/editor/dashboards/'+encodeURIComponent(dashboard.id)+'/publish',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:autosave.revision,publicationRevision:0}),cache:'no-store',redirect:'error'});
+   if(response.status!==201)throw Error('Publicação não confirmada');
+   const result=await response.json();
+   if(result.version!==1||result.publicationRevision!==1||typeof result.versionId!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(result.versionId))throw Error('Confirmação inválida');
+   window.location.assign('/monitoramento/drchat/'+encodeURIComponent(dashboard.id)+'/permissoes');
+  }catch{setPublicationState('uncertain');}
+ }
  const snapshotEnabled = autosave.status !== 'loading' && blocks.some(block =>
   block.source === 'listar_filas' && ['kpi','table','bar'].includes(block.kind)
   && (block.metric === '' || ['received','answered','abandoned'].includes(block.metric)));
@@ -266,6 +289,12 @@ export default function DashboardVisualEditor({ dashboard, drchatEnabled, drchat
   if(!next){setFeedback('Não foi possível preparar o modelo DrChat. Confira o período inicial.');return;}
   commit(next);setSelectedId(next[0].id);
  }
+ function addOperationalTemplate(){
+  if(!drchatPublicationEnabled||!autosave.editable||preview||blocksRef.current.length!==0)return;
+  const next=buildDrchatOperationalTemplate(localToday(new Date()),'drchat-op-'+Date.now());
+  if(!next){setFeedback('Modelo quantitativo indisponível.');return;}
+  commit(next);setSelectedId(next[0].id);
+ }
  function changeSource(source:VisualSource) {
   if (!selected) return;
   if (source==='drchat_conversas') {
@@ -326,6 +355,11 @@ export default function DashboardVisualEditor({ dashboard, drchatEnabled, drchat
   if (next.length) changeQueueConfig({...queueConfig,selection:{mode:'selected',ids:next}});
  }
 
+ if(publicationState!=='idle')return <main className={styles.drchatMonitor}>
+  <h1>{publicationState==='sending'?'Confirmando publicação...':'Publicação não confirmada'}</h1>
+  <p role={publicationState==='sending'?'status':'alert'}>{publicationState==='sending'?'Aguarde a confirmação da transação.':'Consulte o estado antes de repetir. Nenhuma nova alteração será enviada nesta aba.'}</p>
+  {publicationState==='uncertain'&&<><Link href={'/monitoramento/drchat/'+encodeURIComponent(dashboard.id)+'/permissoes'}>Consultar versão e permissões</Link><p><Link href="/dashboards">Voltar para gerenciar dashboards</Link></p></>}
+ </main>;
  return <div className={styles.editor} data-testid="visual-editor">
   <header className={styles.topbar}>
    <div className={styles.breadcrumb}>
@@ -354,7 +388,7 @@ export default function DashboardVisualEditor({ dashboard, drchatEnabled, drchat
     <button type="button" disabled={!autosave.editable || !autosave.dirty || autosave.status === 'saving'}
      title="Solicitar gravação imediata do rascunho" onClick={autosave.saveNow}
      className={styles.secondaryButton}><Save size={16}/> Salvar agora</button>
-    <button type="button" disabled title="A publicação será liberada após persistência e revisão das permissões."
+    <button type="button" disabled={!canPublish} onClick={publish} title="Publicação quantitativa após confirmação do rascunho e homologação."
      className={styles.primaryButton}><ShieldCheck size={16}/> Publicar</button>
    </div>
   </header>
@@ -364,7 +398,7 @@ export default function DashboardVisualEditor({ dashboard, drchatEnabled, drchat
     ? 'Consultando layout salvo...'
     : autosave.status === 'saving' ? 'Salvando alterações no Supabase...'
     : autosave.status === 'ready' ? (autosave.dirty ? 'Alterações pendentes de gravação.' : 'Sem alterações pendentes.')
-    : autosave.message} A prévia da última coleta de listar_filas está disponível para administradores. Histórico DrChat apenas em prévia administrativa autorizada; publicação desabilitada.</span>
+    : autosave.message} A prévia da última coleta de listar_filas está disponível para administradores. Histórico DrChat em prévia administrativa autorizada. {drchatPublicationEnabled?'Publicação quantitativa condicionada à validação.':'Publicação desabilitada.'}</span>
    {(autosave.status === 'error' || autosave.status === 'conflict') && <button type="button"
     className={styles.reloadButton} onClick={() => {
      if (window.confirm('Recarregar o layout do servidor? Alterações não confirmadas nesta aba serão descartadas.')) {
@@ -410,8 +444,8 @@ export default function DashboardVisualEditor({ dashboard, drchatEnabled, drchat
     {!preview && <section className={styles.publicationPrecheck}
      aria-label="Pré-validação para publicação" data-testid="publication-precheck">
      <div className={styles.publicationPrecheckTitle}>
-      <strong>Pré-validação para publicação · Fase 4E</strong>
-      <span>Somente diagnóstico — Publicar permanece desabilitado</span>
+      <strong>Pré-validação para publicação</strong>
+      <span>{drchatPublicationEnabled?'Publicação quantitativa condicionada ao servidor':'Somente diagnóstico — Publicar permanece desabilitado'}</span>
      </div>
      {autosave.status === 'loading' ? <p>Carregando configuração para análise...</p> : <>
       <p data-testid="publication-precheck-summary">
@@ -439,6 +473,7 @@ export default function DashboardVisualEditor({ dashboard, drchatEnabled, drchat
        <strong>Monte seu dashboard</strong>
        {drchatEnabled&&!preview&&autosave.editable&&<button type="button" className={styles.secondaryButton} onClick={addDrchatTemplate}>Adicionar modelo DrChat</button>}
        {drchatEnabled&&!preview&&autosave.editable&&<small>12 componentes · período inicial 26 a 31/05/2026, editável · apenas rascunho</small>}
+       {drchatPublicationEnabled&&!preview&&autosave.editable&&<button type="button" className={styles.secondaryButton} onClick={addOperationalTemplate}>Adicionar modelo quantitativo DrChat</button>}
        <span>Adicione um componente pelo catálogo à esquerda ou arraste-o para cá.</span>
       </div>}
       {blocks.map(block => {

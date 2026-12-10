@@ -174,6 +174,7 @@ try {
   });
   await check('single grouped card with received answered and abandoned counts', async () => {
     assert.deepEqual(await totals.locator('dd').allTextContents(), ['120', '80', '10']);
+    assert.ok(rpcRequests > 0, 'the dashboard must request the synthetic RPC data');
   });
   await check('overview metric cards appear as TME, TMA and abandonment rate', async () => {
     const cards = page.locator('section[aria-label="TME de fila"], section[aria-label="TMA"], section[aria-label="Taxa de abandono"]');

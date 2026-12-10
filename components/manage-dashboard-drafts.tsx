@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { Plus, RefreshCw, ShieldCheck } from 'lucide-react';
+import {parseOperationalCatalog} from '@/lib/drchat-operational-catalog';
 import styles from './manage-dashboards.module.css';
 
 type Topic = { id: string; nome: string; slug: string };
@@ -20,6 +21,7 @@ type RowsResponse = { rows?: Personalized[]; error?: string };
 type TopicsResponse = { rows?: Topic[]; error?: string };
 
 export default function ManageDashboardDrafts() {
+ const [operationalIds,setOperationalIds]=useState<string[]>([]);
  const [items, setItems] = useState<Personalized[]>([]);
  const [topics, setTopics] = useState<Topic[]>([]);
  const [loading, setLoading] = useState(true);
@@ -33,7 +35,7 @@ export default function ManageDashboardDrafts() {
 
  const load = useCallback(async () => {
   setLoading(true);
-  setReady(false);
+  setReady(false);setOperationalIds([]);
   setError('');
   try {
    const [draftResponse, topicsResponse] = await Promise.all([
@@ -51,6 +53,7 @@ export default function ManageDashboardDrafts() {
     return;
    }
    setItems(drafts.rows);
+   try{const r=await fetch('/api/drchat/catalogo',{cache:'no-store'});const data=await r.json();const list=r.ok?parseOperationalCatalog(data?.rows):null;if(list)setOperationalIds(list.map(d=>d.id));}catch{/* do not expose unavailable actions */}
    setTopics(topicList.rows);
    setTopicSlug(old => topicList.rows!.some(topic => topic.slug === old) ? old : (topicList.rows![0]?.slug ?? ''));
    setReady(true);
@@ -151,7 +154,7 @@ export default function ManageDashboardDrafts() {
           ? <Link className={styles.topicLink} href={'/editor/dashboards/' + encodeURIComponent(row.id)}>
              Abrir editor experimental
             </Link>
-          : <span className={styles.hint}>Edição de publicados indisponível nesta fase</span>}</td>
+          : operationalIds.includes(row.id)?<><Link className={styles.topicLink} href={'/monitoramento/drchat/'+encodeURIComponent(row.id)}>Abrir monitoramento</Link>{' · '}<Link className={styles.topicLink} href={'/monitoramento/drchat/'+encodeURIComponent(row.id)+'/permissoes'}>Permissões</Link></>:<span className={styles.hint}>Edição de publicados indisponível nesta fase</span>}</td>
         </tr>)}</tbody>
        </table>
       </div>}

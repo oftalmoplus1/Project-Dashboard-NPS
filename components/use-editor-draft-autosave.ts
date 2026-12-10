@@ -108,5 +108,5 @@ export function useEditorDraftAutosave(
   if (status === 'ready' && dirty) setForceSave(value => value + 1);
  }
 
- return { status, message, dirty, editable, saveNow };
+ return { status, message, dirty, editable, saveNow, revision: revision.current };
 }

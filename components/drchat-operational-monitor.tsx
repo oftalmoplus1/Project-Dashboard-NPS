@@ -9,7 +9,7 @@ import DrchatOperationalBlock from './drchat-operational-block';
 import styles from './dashboard-visual-editor.module.css';
 
 type Snapshot={version:number;blocks:{block:VisualBlock;view:DrchatView}[];checkpoint:string};
-type State={cycle:number;status:'loading'|'error'}|{cycle:number;status:'ready';snapshot:Snapshot};
+type State={cycle:number;status:'loading'}|{cycle:number;status:'error'}|{cycle:number;status:'ready';snapshot:Snapshot};
 const formatTime=(date:string)=>new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'}).format(new Date(date));
 export default function DrchatOperationalMonitor({dashboardId}:{dashboardId:string}){
  const [cycle,setCycle]=useState(0);

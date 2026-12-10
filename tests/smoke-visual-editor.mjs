@@ -8,6 +8,7 @@ if (!process.env.PLAYWRIGHT_MODULE) throw new Error('Required PLAYWRIGHT_MODULE'
 const { chromium } = await import(pathToFileURL(process.env.PLAYWRIGHT_MODULE).href);
 
 const drchatEnabled=process.env.DRCHAT_DRAFT_V3_ENABLED==='true';
+const publishEnabled=drchatEnabled&&process.env.DRCHAT_TEST_PUBLICATION_ENABLED==='true';
 const draftId = '00000000-0000-4000-8000-000000000099';
 const publishedId = '00000000-0000-4000-8000-000000000088';
 const drafts = [
@@ -23,6 +24,8 @@ const operationalBlocks=[
  {id:'op-platform',kind:'bar',title:'Plataforma',x:0,y:2,w:6,h:5,metric:'iniciadas',drchatConfig:{dimension:'plataforma',sortBy:'metric',direction:'desc',limit:'all'}}
 ].map(b=>({...b,source:'drchat_conversas',text:'',chartOrientation:'vertical',drchatConfig:{version:1,range:{start:'2026-11-09',end:'2026-12-08'},selection:{mode:'all'},...b.drchatConfig}}));
 let operationalAcl=true,operationalCalls=0,operationalBad=false;
+let publicationCalls=0,actualPublished=false,aclRevision=0,aclGranted=false;
+const managerId='00000000-0000-4000-8000-000000000002';
 let teamCalls = 0;
 let drchatCalls = 0;
 let drchatFailure = false;
@@ -99,6 +102,27 @@ const upstream = createServer(async (req, res) => {
   layoutWrites++;
   return send(200, [{ revisao: savedRevision, blocos: savedBlocks }]);
  }
+ if(url.pathname==='/rest/v1/rpc/dashboard_editor_publicar_primeira_versao'&&req.method==='POST'){
+  let raw='';for await(const chunk of req)raw+=chunk;
+  const q=JSON.parse(raw);publicationCalls++;
+  if(token!=='Bearer visual-admin'||!publishEnabled||actualPublished||q.p_dashboard_id!==draftId||q.p_revisao_layout!==savedRevision||q.p_revisao_publicacao!==0)return send(400,{code:'40001'});
+  if(savedBlocks.length!==8||savedBlocks.some(b=>b.metric.endsWith('_media_seg')||b.drchatConfig.dimension==='equipe'))return send(400,{code:'55000'});
+  actualPublished=true;
+  return send(200,[{versao_id:operationalVersion,numero:1,revisao_publicacao:1}]);
+ }
+ if(url.pathname==='/rest/v1/rpc/dashboard_drchat_acl_ler'&&req.method==='POST'){
+  let raw='';for await(const chunk of req)raw+=chunk;
+  if(token!=='Bearer visual-admin'||!actualPublished||JSON.parse(raw).p_dashboard_id!==draftId)return send(403,{code:'42501'});
+  return send(200,{revision:aclRevision,users:[{id:managerId,email:'manager@example.test',manager:true,granted:aclGranted}]});
+ }
+ if(url.pathname==='/rest/v1/rpc/dashboard_drchat_acl_alterar'&&req.method==='POST'){
+  let raw='';for await(const chunk of req)raw+=chunk;
+  const q=JSON.parse(raw);
+  if(token!=='Bearer visual-admin'||!actualPublished||q.p_dashboard_id!==draftId||q.p_usuario_id!==managerId||typeof q.p_conceder!=='boolean')return send(403,{code:'42501'});
+  if(q.p_revisao_permissoes!==aclRevision)return send(409,{code:'40001'});
+  if(aclGranted!==q.p_conceder){aclGranted=q.p_conceder;aclRevision++;}
+  return send(200,aclRevision);
+ }
  if(url.pathname==='/rest/v1/rpc/dashboard_editor_versao_ativa'&&req.method==='POST'){
   let raw='';for await(const chunk of req)raw+=chunk;
   const q=JSON.parse(raw);
@@ -174,6 +198,7 @@ const app = spawn(process.execPath,
   DRCHAT_DRAFT_V3_ENABLED:drchatEnabled?'true':'false',
   DRCHAT_ADMIN_PREVIEW_ENABLED:drchatEnabled?'true':'false',
   DRCHAT_OPERATIONAL_READ_ENABLED:drchatEnabled?'true':'false',
+  DRCHAT_OPERATIONAL_PUBLISH_ENABLED:publishEnabled?'true':'false',
  }, stdio: ['ignore', 'pipe', 'pipe'] }
 );
 let logs = '';
@@ -618,7 +643,8 @@ try {
    method:'POST',headers:{Cookie:'dashboard_tools_access_token=visual-admin','Content-Type':'application/json'},
    body:JSON.stringify({revision:savedRevision,publicationRevision:0})});
   assert.equal(blocked.status,409);
-  assert.equal((await blocked.json()).issues[0].code,'DRCHAT_PREVIEW_ONLY');
+  const blockedBody=await blocked.json();
+  assert.equal(blockedBody.issues[0].code,publishEnabled?'OUTSIDE_RECONCILED_RANGE':'DRCHAT_PREVIEW_ONLY');
   drchatFailure=true;
   await page.getByRole('button',{name:'Atualizar prévia DrChat'}).click();
   await page.getByRole('alert').filter({hasText:/Nenhum valor anterior/}).first().waitFor();
@@ -666,6 +692,42 @@ try {
   await page.getByRole('button',{name:'Atualizar',exact:true}).click();
   await page.waitForFunction(()=>document.querySelectorAll('[data-testid="drchat-operational-block"]').length===3);
   assert.equal(layoutWrites,writes);assert.equal(drchatCalls,diagnostic);
+ });
+ await check('quantitative publication and explicit admin ACL with saved revision',async()=>{
+  const aclUrl=origin+'/api/drchat/operacional/'+draftId+'/permissoes';
+  const manager={Cookie:'dashboard_tools_access_token=visual-manager'};
+  const admin={Cookie:'dashboard_tools_access_token=visual-admin','Content-Type':'application/json'};
+  assert.equal((await fetch(aclUrl,{headers:manager})).status,403);
+  if(!publishEnabled){assert.equal((await fetch(aclUrl,{headers:admin})).status,503);assert.equal(publicationCalls,0);return;}
+  await context.addCookies([{name:'dashboard_tools_access_token',value:'visual-admin',domain:'127.0.0.1',path:'/',httpOnly:true,sameSite:'Lax'}]);
+  savedBlocks=[];savedRevision++;
+  await page.goto(editorUrl);
+  await page.getByRole('button',{name:'Adicionar modelo quantitativo DrChat',exact:true}).click();
+  await page.getByTestId('editor-block').first().waitFor();
+  await page.getByRole('status').filter({hasText:/Sem alterações pendentes/i}).waitFor({timeout:15000});
+  assert.equal(savedBlocks.length,8);
+  const button=page.getByRole('button',{name:'Publicar',exact:true});
+  assert.equal(await button.isDisabled(),false);
+  const publishUrl=origin+'/api/editor/dashboards/'+draftId+'/publish';
+  assert.equal((await fetch(publishUrl,{method:'POST',headers:admin,body:JSON.stringify({revision:savedRevision-1,publicationRevision:0})})).status,409);
+  assert.equal(publicationCalls,0);
+  page.once('dialog',dialog=>dialog.accept());
+  await button.click();
+  await page.waitForURL('**/monitoramento/drchat/'+draftId+'/permissoes');
+  await page.getByRole('heading',{name:'Permissões · DrChat'}).waitFor();
+  await page.getByRole('button',{name:'Conceder',exact:true}).waitFor();
+  assert.equal(publicationCalls,1);assert.equal(aclGranted,false);
+  assert.equal((await fetch(aclUrl,{method:'POST',headers:{...admin,Origin:'https://attacker.example'},body:JSON.stringify({userId:managerId,grant:true,revision:0})})).status,403);
+  assert.equal((await fetch(aclUrl,{method:'POST',headers:admin,body:JSON.stringify({userId:managerId,grant:true,revision:0,sql:'invalid'})})).status,400);
+  page.once('dialog',dialog=>dialog.accept());
+  await page.getByRole('button',{name:'Conceder',exact:true}).click();
+  await page.getByRole('button',{name:'Revogar',exact:true}).waitFor();
+  assert.equal(aclGranted,true);assert.equal(aclRevision,1);
+  assert.equal((await fetch(aclUrl,{method:'POST',headers:admin,body:JSON.stringify({userId:managerId,grant:false,revision:0})})).status,409);
+  page.once('dialog',dialog=>dialog.accept());
+  await page.getByRole('button',{name:'Revogar',exact:true}).click();
+  await page.getByRole('button',{name:'Conceder',exact:true}).waitFor();
+  assert.equal(aclGranted,false);assert.equal(aclRevision,2);
  });
  await check('no browser errors or unapproved operational queries', async () => {
   assert.deepEqual(errors, []);

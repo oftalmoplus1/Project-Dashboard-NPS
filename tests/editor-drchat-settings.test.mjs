@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'editor-drchat-settings-'));
 const compiler=createRequire(import.meta.url).resolve('typescript/lib/tsc.js');
-execFileSync(process.execPath,[compiler,'lib/editor-drchat-settings.ts','lib/editor-publication-eligibility.ts','lib/editor-layout-v3-proposal.ts','lib/editor-drchat-view.ts','lib/editor-drchat-template.ts','lib/drchat-team-directory.ts','lib/drchat-operational-candidate.ts','lib/drchat-operational-payload.ts',
+execFileSync(process.execPath,[compiler,'lib/editor-drchat-settings.ts','lib/editor-publication-eligibility.ts','lib/editor-layout-v3-proposal.ts','lib/editor-drchat-view.ts','lib/editor-drchat-template.ts','lib/drchat-team-directory.ts','lib/drchat-operational-candidate.ts','lib/drchat-operational-payload.ts','lib/drchat-operational-acl.ts',
  '--target','ES2022','--module','commonjs','--strict','--skipLibCheck','--outDir',tmp],{cwd:root});
 const {default:lib}=await import(pathToFileURL(path.join(tmp,'editor-drchat-settings.js')).href);
 const {default:layout}=await import(pathToFileURL(path.join(tmp,'editor-layout-contract.js')).href);
@@ -21,6 +21,7 @@ const {default:template}=await import(pathToFileURL(path.join(tmp,'editor-drchat
 const {default:directory}=await import(pathToFileURL(path.join(tmp,'drchat-team-directory.js')).href);
 const {default:operational}=await import(pathToFileURL(path.join(tmp,'drchat-operational-candidate.js')).href);
 const {default:payload}=await import(pathToFileURL(path.join(tmp,'drchat-operational-payload.js')).href);
+const {default:acl}=await import(pathToFileURL(path.join(tmp,'drchat-operational-acl.js')).href);
 after(()=>fs.rmSync(tmp,{recursive:true,force:true}));
 const today='2026-12-09';
 const range={start:'2026-05-26',end:'2026-05-31'};
@@ -236,4 +237,21 @@ test('operational payload is bound to selector and candidate, rejects extra fiel
  const empty={...raw,dimension:'total',groups:[],total:{observed:0,value:null}};
  assert.equal(payload.parseOperationalPayload(empty,selector).total.value,null);
  assert.throws(()=>payload.parseOperationalPayload({...empty,total:{observed:0,value:0}},selector));
+});
+
+test('quantitative template is separate and fits the reconciled publication candidate',()=>{
+ const blocks=template.buildDrchatOperationalTemplate(today,'published-test');
+ assert.equal(blocks.length,8);
+ const plan=operational.reviewDrchatOperationalCandidate(blocks,today);
+ assert.equal(plan.readyForReview,true);assert.equal(plan.plan.queryCount,3);
+ assert.equal(template.buildDrchatDashboardTemplate('2026-05-26','2026-05-31',today,'preview').length,12);
+});
+test('ACL contracts reject extras, duplicates, malformed revision and unidentifiable users',()=>{
+ const userId='00000000-0000-4000-8000-000000000002';
+ const user={id:userId,email:'manager@example.test',manager:true,granted:false};
+ const snapshot={revision:0,users:[user]};
+ assert.deepEqual(acl.parseAclSnapshot(snapshot),snapshot);
+ for(const input of [{...snapshot,revision:-1},{...snapshot,users:[user,user]},{...snapshot,users:[{...user,email:'x'.repeat(321)}]},{...snapshot,users:[{...user,manager:false}]},{...snapshot,users:[{...user,token:'secret'}]}])assert.equal(acl.parseAclSnapshot(input),null);
+ assert.deepEqual(acl.parseAclMutation({userId,grant:true,revision:0}),{userId,grant:true,revision:0});
+ for(const input of [{userId,grant:'true',revision:0},{userId,grant:true,revision:-1},{userId:'x',grant:true,revision:0},{userId,grant:true,revision:0,role:'admin'}])assert.equal(acl.parseAclMutation(input),null);
 });

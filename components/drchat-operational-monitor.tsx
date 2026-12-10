@@ -59,7 +59,7 @@ export default function DrchatOperationalMonitor({dashboardId,canManagePermissio
   return ()=>{controller.abort();if(refreshTimer!==undefined)clearTimeout(refreshTimer);};
  },[dashboardId,cycle]);
  return <main className={styles.drchatMonitor}>
-  <header className={styles.drchatMonitorHeader}><div><h1>Atendimento Digital — DrChat</h1>
+  <header className={styles.drchatMonitorHeader}><div><Link href={canManagePermissions?'/dashboards':'/configuracoes'}>Voltar ao menu</Link><h1>Atendimento Digital — DrChat</h1>
    {visible?.status==='ready'&&<p>Versão {visible.snapshot.version} · Dados atualizados até {formatTime(visible.snapshot.checkpoint)} · São Paulo</p>}</div>
    {canManagePermissions&&visible?.status==='ready'&&<Link href={'/monitoramento/drchat/'+encodeURIComponent(dashboardId)+'/permissoes'}>Permissões</Link>}
    <button type="button" onClick={()=>setCycle(v=>v+1)} disabled={!visible||visible.status==='loading'}>Atualizar</button>

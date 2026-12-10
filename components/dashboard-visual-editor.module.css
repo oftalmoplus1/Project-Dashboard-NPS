@@ -158,3 +158,14 @@
 .drchatReferenceTooltip{opacity:0}
 .drchatReference:hover .drchatReferenceTooltip,.drchatReference:focus .drchatReferenceTooltip{opacity:1}
 .drchatReference:focus-visible>line:first-of-type{stroke-width:3}
+
+/* DrChat preview: isolate the compact KPI from queue snapshot layout.
+   Keep metadata and value in separate rows; scroll only genuinely dense charts. */
+.drchatKpiContainer{flex:1;min-height:0;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:3px;padding:6px 10px;overflow:auto}
+.drchatKpiMeta,.drchatKpiDetail{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px 8px;flex:none;font-size:9px;line-height:1.35;color:var(--muted);text-align:center}
+.drchatKpiMeta strong{color:var(--teal);text-transform:uppercase;letter-spacing:.035em;font-size:9px}
+.drchatKpiValue{display:block;flex:none;font-size:clamp(19px,2vw,30px);line-height:1.15;font-variant-numeric:tabular-nums;text-align:center;color:var(--text);overflow-wrap:anywhere}
+.drchatGroupedContainer{flex:1;min-height:0;min-width:0;display:flex;flex-direction:column;gap:5px;padding:8px 10px;overflow:hidden}
+.drchatGroupWarning,.drchatGroupFoot{flex:none;margin:0;font-size:9px;line-height:1.35;color:var(--muted)}
+.drchatChartArea{flex:1;min-height:0;min-width:0;overflow:auto;position:relative}
+.drchatChartSvg{display:block;width:100%;height:100%}

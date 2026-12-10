@@ -4,11 +4,13 @@ import { SESSION_COOKIE } from '@/lib/server/auth-session';
 import { verifySupabaseUser } from '@/lib/server/verify-supabase-user';
 import { getSupabaseServerConfig } from '@/lib/server/supabase-config';
 import { parseEditorBlocks } from '@/lib/editor-layout-contract';
+import { reviewDrchatOperationalCandidate } from '@/lib/drchat-operational-candidate';
+import { localToday } from '@/lib/call-chart-data';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const headers = { 'Cache-Control': 'private, no-store' };
+const headers = { 'Cache-Control': 'private, no-store', 'Vary':'Cookie' };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type Context = { params: Promise<{ id: string }> };
 const fail = (status: number, error: string) =>
@@ -33,7 +35,7 @@ export async function GET(_request: Request, context: Context) {
     'Content-Type': 'application/json', Accept: 'application/json'
    },
    body: JSON.stringify({ p_dashboard_id: id }),
-   cache: 'no-store',
+   cache: 'no-store',redirect:'error',
    signal: AbortSignal.timeout(12000)
   });
   if (!response.ok) {
@@ -54,7 +56,11 @@ export async function GET(_request: Request, context: Context) {
    || (value.revisao_publicacao as number) < 0) {
    return fail(502, 'Metadados de versão inválidos.');
   }
-  const blocks = parseEditorBlocks(value.blocos);
+  let blocks = parseEditorBlocks(value.blocos);
+  if(!blocks&&process.env.DRCHAT_OPERATIONAL_READ_ENABLED==='true'){
+   const candidate=reviewDrchatOperationalCandidate(value.blocos,localToday(new Date()));
+   if(candidate.readyForReview)blocks=candidate.plan.blocks;
+  }
   if (!blocks || blocks.length === 0) return fail(502, 'Versão publicada inválida.');
   return NextResponse.json({
    versionId: value.versao_id, version: value.numero,

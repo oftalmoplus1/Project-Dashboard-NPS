@@ -6,6 +6,7 @@ import CallPeriodCharts from './call-period-charts';
 import HourlyLineChart from './hourly-line-chart';
 import ChartTooltip, { pointFromMouse, pointFromFocus, type TooltipPoint } from './chart-tooltip';
 import CallCenterSummary from './call-center-summary';
+import AttendanceComparisons from './attendance-comparisons';
 import QueuePerformance from './queue-performance';
 import AnnualCallComparison from './annual-call-comparison';
 import { CALL_CENTER_TABS, type CallCenterTab } from '@/lib/call-center-design';
@@ -206,6 +207,7 @@ export default function CallDashboard({ activeTab: tab }: { activeTab: CallCente
         <CallCenterSummary summary={shownSummary} sourceMode={queueMode ? 'snapshot' : 'history'}
           loading={!shownSummary && !(queueMode ? queueError : error) && !resolved?.error}
           partial={!!now && rangeEnd === localToday(now)}
+          attendanceComparisons={!queueMode && !error && data && !refreshing && snapshot?.key===rangeKey ? <AttendanceComparisons start={rangeStart} end={rangeEnd} today={todayKey} rows={snapshot.rows} refreshKey={requestNumber}/> : undefined}
           times={shownTimes}
           timeStatus={shownSummary ? timeStatus : ((queueMode ? queueError : error) || resolved?.error) ? 'unavailable' : 'loading'} />
         {queueMode && queueData && <QueuePerformance rows={queueData.rows} sourceUpdatedAt={queueData.sourceUpdatedAt} />}

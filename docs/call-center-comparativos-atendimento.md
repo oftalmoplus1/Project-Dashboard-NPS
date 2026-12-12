@@ -1,0 +1,6 @@
+# Comparativos de atendimento — incremento independente
+- Comparar somente CDR de intervalos históricos encerrados, deslocados um mês e um ano no calendário, com mesmo número de dias e sem sobreposição. Datas inexistentes não são ajustadas. Hoje (snapshot), período corrente incompleto e recortes incompatíveis não geram delta.
+- Taxa ponderada por chamadas recebidas, diferença em pontos percentuais, dois decimais. Cada dia deve ter registros com volume positivo em ambas as coortes; dias ausentes ou sem volume não são zeros. Dias observados não provam completude: a interface explicita essa limitação.
+- Reutiliza GET /api/chamadas autorizado e validado, sem novas RPCs nem dados individuais. Cancela requisições ao mudar filtro; não reutiliza resultado de outro período ou refresh; falhas de uma referência não bloqueiam a outra. Oculta comparativos durante atualização e erro atual.
+- Testes de recorte, datas impossíveis, duração, lacunas, denominador e ponderação. CI e validação visual antes de integrar. O PR #64 precisa preservar este incremento após merge, sem duplicar o card.
+- Recuperação ainda depende de teste controlado e cobertura da LigSim. Auditoria de 07/12 13h: 2.107 registros, execução 44923, HTTP 201 confirmado; não é evidência de teste controlado sem horários.

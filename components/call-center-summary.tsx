@@ -1,6 +1,7 @@
 import { Activity, Clock3, Headphones, Phone, PhoneOff } from 'lucide-react';
 import { formatCallDuration } from '@/lib/call-center-design';
 import styles from './call-center.module.css';
+import type { ReactNode } from 'react';
 
 type Summary = {
   total: number; answered: number; abandoned: number; unanswered: number | null; other: number | null;
@@ -11,12 +12,13 @@ type Props = {
   times: { tma: number | null; tme: number | null; waitKind: 'queue_tme' | 'tef' | 'tet_legacy'; tmaQueues?: number; tmeQueues?: number } | null;
   timeStatus: 'loading' | 'ready' | 'unavailable';
   sourceMode?: 'snapshot' | 'history';
+  attendanceComparisons?: ReactNode;
 };
 const count = (value: number | null | undefined) => value == null ? '—' : value.toLocaleString('pt-BR');
 const percent = (value: number | null | undefined) => value == null ? '—' :
   `${value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
 
-export default function CallCenterSummary({ summary, loading, partial, times, timeStatus, sourceMode = 'history' }: Props) {
+export default function CallCenterSummary({ summary, loading, partial, times, timeStatus, sourceMode = 'history', attendanceComparisons }: Props) {
   const valueClass = loading && !summary ? `${styles.value} ${styles.skeleton}` : styles.value;
   return <div className={styles.summary} aria-busy={loading}>
     <section className={styles.card} aria-label="Resumo de chamadas">
@@ -54,7 +56,7 @@ export default function CallCenterSummary({ summary, loading, partial, times, ti
         <div className={styles.cardHeader}><h3>Taxa de atendimento</h3><Activity size={19} aria-hidden="true" /></div>
         <p className={valueClass}>{summary?.answerRate == null ? '—' : summary.answerRate.toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%'}</p>
         <p className={styles.hint}>Atendidas / recebidas</p>
-        <p className={styles.hint}>Comparação mensal e anual indisponível.</p>
+        {attendanceComparisons ?? <p className={styles.hint}>Comparação mensal e anual indisponível.</p>}
       </section>
     </div>
   </div>;

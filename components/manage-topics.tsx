@@ -203,10 +203,10 @@ export default function ManageTopics(){
   }catch{setError('Não foi possível excluir o tópico.');}finally{setMutating(false);}
  }
 
- return <section className="panel manage-topics" aria-label="Gerenciar tópicos">
+ return <section className="panel manage-topics" aria-label="Gerenciar categorias">
   <div className="panel-head">
    <div>
-    <h2>Gerenciar tópicos</h2>
+    <h2>Gerenciar categorias</h2>
     <p>Organize os tópicos de Meus Dashboards. O acesso começa sempre restrito.</p>
    </div>
    <button type="button" className="outline-button" disabled={loading} onClick={()=>void load()}>

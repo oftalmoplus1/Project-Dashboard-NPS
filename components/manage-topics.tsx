@@ -223,7 +223,7 @@ export default function ManageTopics(){
    </div>}
    {message&&<p role="status" className="topic-message topic-success">{message}</p>}
    <form className="topic-create-form" onSubmit={create}>
-    <label htmlFor="topic-name">Nome do nova categoria</label>
+    <label htmlFor="topic-name">Nome da nova categoria</label>
     <div className="topic-create-row">
      <input id="topic-name" value={name} onChange={e=>setName(e.target.value)}
       placeholder="Ex.: Call Center" maxLength={120} required disabled={!ready||saving}/>

@@ -4,7 +4,7 @@ import { BarChart3, BellRing, BookOpen, ClipboardList, Database, FolderKanban, L
 // Na etapa do catalogo persistente, Meus Dashboards passara a listar apenas topicos publicados/autorizados.
 export const sections = [
   {slug:'chamadas',label:'Chamadas',icon:BarChart3,group:'Meus Dashboards'},
-  {slug:'topicos',label:'Gerenciar tópicos',icon:FolderKanban,group:'Administração'},
+  {slug:'topicos',label:'Gerenciar categorias',icon:FolderKanban,group:'Administração'},
   {slug:'dashboards',label:'Gerenciar dashboards',icon:BarChart3,group:'Administração'},
   {slug:'usuarios',label:'Usuários e acessos',icon:Users,group:'Administração'},
   {slug:'fontes',label:'Fontes de dados',icon:Database,group:'Administração'},

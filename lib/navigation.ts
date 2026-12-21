@@ -24,9 +24,9 @@ export function isAdministrativeSection(section: Section): boolean {
 }
 export const sectionDescriptions: Record<Section,string> = {
  chamadas:'Indicadores e gráficos de chamadas conectados ao Supabase.',
- topicos:'Organize tópicos, associações e permissões de acesso.',
+ topicos:'Organize categorias, associações e permissões de acesso.',
  dashboards:'Crie e organize dashboards e seus gráficos.',
- usuarios:'Gerencie usuários e permissões por tópico e dashboard.',
+ usuarios:'Gerencie usuários e permissões por categoria e dashboard.',
  fontes:'Catálogo central de fontes de dados validadas.',
  alertas:'Investigue ocorrências operacionais e seus diagnósticos.',
  operacoes:'Acompanhe alterações administrativas que exigiram confirmação especial.',

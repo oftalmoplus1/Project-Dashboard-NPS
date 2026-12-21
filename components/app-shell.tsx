@@ -143,7 +143,7 @@ export default function AppShell({section,callView='overview',role,topic}:{secti
         </button>
         <div id={`nav-group-${group}`} className={`accordion-panel ${expanded?'expanded':''}`} inert={!expanded && !(sidebarCollapsed && desktopNav)}>
           <div className="accordion-panel-inner">
-            {group==='Meus Dashboards' && topicsLoading && <span className="nav-no-access">Carreganda categorias...</span>}
+            {group==='Meus Dashboards' && topicsLoading && <span className="nav-no-access">Carregando categorias...</span>}
             {group==='Meus Dashboards' && !topicsLoading && topics.length===0 && operational.length===0 && <span className="nav-no-access">Nenhuma categoria autorizada.</span>}
             {group==='Meus Dashboards' && topics.map(t=><Link
               key={t.slug} href={`/meus-dashboards/${t.slug}`} title={callCenterTopicLabel(t)}

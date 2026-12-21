@@ -6,6 +6,7 @@ import {buildOperationalView} from '@/lib/drchat-operational-payload';
 import {localToday} from '@/lib/call-chart-data';
 import type {VisualBlock} from '@/lib/editor-visual-layout';
 import type {DrchatView} from '@/lib/editor-drchat-view';
+import DrchatNativeDashboard, {type DrchatNativeSection} from './drchat-native-dashboard';
 import DrchatOperationalBlock from './drchat-operational-block';
 import styles from './dashboard-visual-editor.module.css';
 
@@ -13,6 +14,7 @@ type Snapshot={version:number;blocks:{block:VisualBlock;view:DrchatView}[];check
 type State={cycle:number;status:'loading'}|{cycle:number;status:'error'}|{cycle:number;status:'ready';snapshot:Snapshot};
 const formatTime=(date:string)=>new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'}).format(new Date(date));
 export default function DrchatOperationalMonitor({dashboardId,canManagePermissions}:{dashboardId:string;canManagePermissions:boolean}){
+ const [nativeSection,setNativeSection]=useState<DrchatNativeSection|null>(null);
  const [cycle,setCycle]=useState(0);
  const [state,setState]=useState<State>({cycle:0,status:'loading'});
  const visible=state.cycle===cycle?state:null;
@@ -58,6 +60,11 @@ export default function DrchatOperationalMonitor({dashboardId,canManagePermissio
   void load();
   return ()=>{controller.abort();if(refreshTimer!==undefined)clearTimeout(refreshTimer);};
  },[dashboardId,cycle]);
+ const nativeData=visible?.status==='ready'?{
+  overview:visible.snapshot.blocks.filter(({block})=>block.kind==='kpi'&&block.drchatConfig?.dimension==='total').map(({view})=>view),
+  platform:visible.snapshot.blocks.find(({block})=>block.metric==='iniciadas'&&block.drchatConfig?.dimension==='plataforma'&&block.drchatConfig.limit==='all')?.view??null,
+  origin:visible.snapshot.blocks.find(({block})=>block.metric==='iniciadas'&&block.drchatConfig?.dimension==='origem'&&block.drchatConfig.limit==='all')?.view??null,
+ }:null;
  return <main className={styles.drchatMonitor}>
   <header className={styles.drchatMonitorHeader}><div><Link href={canManagePermissions?'/dashboards':'/configuracoes'}>Voltar ao menu</Link><h1>Atendimento Digital — DrChat</h1>
    {visible?.status==='ready'&&<p>Versão {visible.snapshot.version} · Dados atualizados até {formatTime(visible.snapshot.checkpoint)} · São Paulo</p>}</div>
@@ -65,10 +72,14 @@ export default function DrchatOperationalMonitor({dashboardId,canManagePermissio
    <button type="button" onClick={()=>setCycle(v=>v+1)} disabled={!visible||visible.status==='loading'}>Atualizar</button>
   </header>
   {!visible||visible.status==='loading'?<p role="status">Consultando versão publicada...</p>:visible.status==='error'?<p role="alert">Dashboard indisponível ou acesso não autorizado. Nenhum dado anterior será exibido.</p>:
-   <div className={styles.canvasScroll}><section className={styles.drchatMonitorGrid} aria-label="Dashboard publicado">
+   <><nav aria-label="Visualizações DrChat" style={{display:'flex',gap:12,flexWrap:'wrap',marginBottom:16}}>
+    <button type="button" aria-pressed={nativeSection===null} onClick={()=>setNativeSection(null)}>Publicado</button>
+    {([{key:'overview',label:'Visão geral'},{key:'platform',label:'Plataformas'},{key:'origin',label:'Origens'}] as const).map(item=><button key={item.key} type="button" aria-pressed={nativeSection===item.key} onClick={()=>setNativeSection(item.key)}>{item.label}</button>)}
+   </nav>
+   {nativeSection&&nativeData?<DrchatNativeDashboard section={nativeSection} data={nativeData}/>:<div className={styles.canvasScroll}><section className={styles.drchatMonitorGrid} aria-label="Dashboard publicado">
     {visible.snapshot.blocks.map(({block,view})=><article key={block.id} className={styles.block} style={{gridColumn:(block.x+1)+' / span '+block.w,gridRow:(block.y+1)+' / span '+block.h}}>
      <div className={styles.blockTop}><strong title={block.title}>{block.title}</strong></div><DrchatOperationalBlock block={block} view={view}/>
     </article>)}
-   </section></div>}
+   </section></div>}</>}
  </main>;
 }

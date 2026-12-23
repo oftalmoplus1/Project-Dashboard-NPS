@@ -13,8 +13,8 @@ import styles from './dashboard-visual-editor.module.css';
 type Snapshot={version:number;blocks:{block:VisualBlock;view:DrchatView}[];checkpoint:string};
 type State={cycle:number;status:'loading'}|{cycle:number;status:'error'}|{cycle:number;status:'ready';snapshot:Snapshot};
 const formatTime=(date:string)=>new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'}).format(new Date(date));
-export default function DrchatOperationalMonitor({dashboardId,canManagePermissions}:{dashboardId:string;canManagePermissions:boolean}){
- const [nativeSection,setNativeSection]=useState<DrchatNativeSection|null>(null);
+export default function DrchatOperationalMonitor({dashboardId,canManagePermissions,initialSection=null}:{dashboardId:string;canManagePermissions:boolean;initialSection?:DrchatNativeSection|null}){
+ const [nativeSection,setNativeSection]=useState<DrchatNativeSection|null>(initialSection);
  const [cycle,setCycle]=useState(0);
  const [state,setState]=useState<State>({cycle:0,status:'loading'});
  const visible=state.cycle===cycle?state:null;

@@ -1,5 +1,7 @@
 import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
+import Link from 'next/link';
+import {parseNativeAssociations} from '@/lib/drchat-native-associations';
 import AppShell from '@/components/app-shell';
 import { SESSION_COOKIE } from '@/lib/server/auth-session';
 import { getAuthorizedUser } from '@/lib/server/auth-session';
@@ -59,6 +61,21 @@ export default async function TopicDashboardPage({
  const rows=parseActiveDashboardItems(dashboards);
  if(!topic||!rows)notFound();
  const filters=await searchParams;
+ if(process.env.DRCHAT_NATIVE_CATALOG_ENABLED==='true'&&process.env.DRCHAT_OPERATIONAL_READ_ENABLED==='true'&&!filters.dashboard){
+  try{
+   const native=parseNativeAssociations(await catalogRpc(token,'dashboard_drchat_native_listar',{}));
+   const items=native?.filter(item=>item.topicSlug===slug)??[];
+   if(items.length){
+    const views={'drchat-visao-geral':'overview','drchat-plataformas':'platform','drchat-origens':'origin'} as const;
+    const labels={'drchat-visao-geral':'Visão geral','drchat-plataformas':'Conversas por plataforma','drchat-origens':'Conversas por origem'} as const;
+    return <main className="panel"><div className="panel-head"><h2>{topic.nome}</h2><Link href="/dashboards">Voltar</Link></div>
+     <div className="topic-association-options">
+      {rows.map(item=><Link className="outline-button" key={item.codigo} href={'/meus-dashboards/'+slug+'?dashboard='+item.codigo}>{item.nome}</Link>)}
+      {items.map(item=><Link className="outline-button" key={item.id+':'+item.codigo} href={'/monitoramento/drchat/'+item.id+'?view='+views[item.codigo]}>{labels[item.codigo]}</Link>)}
+     </div></main>;
+   }
+  }catch{/* Preserve legacy category availability if native catalog fails. */}
+ }
  if(isRetiredDashboardCode(filters.dashboard))redirect(`/meus-dashboards/${slug}`);
  const chosen=typeof filters.dashboard==='string'?filters.dashboard:rows[0]?.codigo;
  if(chosen&&!rows.some(item=>item.codigo===chosen))notFound();

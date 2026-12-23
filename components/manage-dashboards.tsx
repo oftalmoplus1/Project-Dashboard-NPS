@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { RefreshCw, Search, ShieldCheck } from 'lucide-react';
 import { callCenterTopicLabel } from '@/lib/call-center-design';
 import { isExistingDashboardCode } from '@/lib/dashboard-registry';
+import DrchatNativeCatalogPanel from './drchat-native-catalog-panel';
 import styles from './manage-dashboards.module.css';
 
 type Topic = { slug: string; nome: string };
@@ -139,6 +140,7 @@ export default function ManageDashboards({ query, setQuery }: Props) {
       {filtered.length === 0 && <div className="no-results">Nenhum dashboard corresponde aos filtros informados.</div>}
      </div>}
   </section>
+  <DrchatNativeCatalogPanel query={query} revision={revision}/>
   <p className={styles.note}>Editor Visual temporariamente em pausa. Os rascunhos e dashboards publicados existentes permanecem preservados.</p>
  </>;
 }

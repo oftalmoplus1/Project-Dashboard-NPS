@@ -4,7 +4,7 @@ import { BarChart3, BellRing, BookOpen, ClipboardList, Database, FolderKanban, L
 // Na etapa do catalogo persistente, Meus Dashboards passara a listar apenas topicos publicados/autorizados.
 export const sections = [
   {slug:'chamadas',label:'Chamadas',icon:BarChart3,group:'Meus Dashboards'},
-  {slug:'topicos',label:'Gerenciar tópicos',icon:FolderKanban,group:'Administração'},
+  {slug:'topicos',label:'Gerenciar categorias',icon:FolderKanban,group:'Administração'},
   {slug:'dashboards',label:'Gerenciar dashboards',icon:BarChart3,group:'Administração'},
   {slug:'usuarios',label:'Usuários e acessos',icon:Users,group:'Administração'},
   {slug:'fontes',label:'Fontes de dados',icon:Database,group:'Administração'},
@@ -24,9 +24,9 @@ export function isAdministrativeSection(section: Section): boolean {
 }
 export const sectionDescriptions: Record<Section,string> = {
  chamadas:'Indicadores e gráficos de chamadas conectados ao Supabase.',
- topicos:'Organize tópicos, associações e permissões de acesso.',
+ topicos:'Organize categorias, associações e permissões de acesso.',
  dashboards:'Crie e organize dashboards e seus gráficos.',
- usuarios:'Gerencie usuários e permissões por tópico e dashboard.',
+ usuarios:'Gerencie usuários e permissões por categoria e dashboard.',
  fontes:'Catálogo central de fontes de dados validadas.',
  alertas:'Investigue ocorrências operacionais e seus diagnósticos.',
  operacoes:'Acompanhe alterações administrativas que exigiram confirmação especial.',

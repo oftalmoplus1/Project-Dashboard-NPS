@@ -2,11 +2,11 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Plus, RefreshCw, Search, ShieldCheck } from 'lucide-react';
+import { RefreshCw, Search, ShieldCheck } from 'lucide-react';
 import { callCenterTopicLabel } from '@/lib/call-center-design';
 import { isExistingDashboardCode } from '@/lib/dashboard-registry';
+import DrchatNativeCatalogPanel from './drchat-native-catalog-panel';
 import styles from './manage-dashboards.module.css';
-import ManageDashboardDrafts from './manage-dashboard-drafts';
 
 type Topic = { slug: string; nome: string };
 type InventoryDashboard = {
@@ -83,14 +83,11 @@ export default function ManageDashboards({ query, setQuery }: Props) {
   </div>
   <section className="panel" aria-label="Gerenciar dashboards">
    <div className="panel-head">
-    <div><h2>Catálogo de dashboards</h2><p>Inclui também visualizações que ainda não foram vinculadas a um tópico.</p></div>
+    <div><h2>Catálogo de dashboards</h2><p>Inclui também visualizações que ainda não foram vinculadas a uma categoria.</p></div>
     <div className={styles.headerActions}>
      <button type="button" className="outline-button" disabled={loading} onClick={() => setRevision(value => value + 1)}>
       <RefreshCw size={16} aria-hidden="true" /> Atualizar
      </button>
-     <a href="#criar-dashboard-personalizado" className="primary-button">
-      <Plus size={16} aria-hidden="true" /> Novo dashboard
-     </a>
     </div>
    </div>
    {!loading && !error && <div className={styles.summary} aria-live="polite">
@@ -103,7 +100,7 @@ export default function ManageDashboards({ query, setQuery }: Props) {
     <label className="search-field">
      <Search size={17} aria-hidden="true" />
      <input value={query} onChange={event => setQuery(event.target.value)}
-      placeholder="Pesquisar dashboards ou tópicos..." aria-label="Pesquisar dashboards" />
+      placeholder="Pesquisar dashboards ou categorias..." aria-label="Pesquisar dashboards" />
     </label>
     <div className={styles.filters}>
      <label className={styles.filterLabel} htmlFor="dashboard-status">Situação</label>
@@ -121,18 +118,18 @@ export default function ManageDashboards({ query, setQuery }: Props) {
     : error ? <div className={styles.error} role="alert">{error}</div>
     : <div className="table-wrap">
       <table>
-       <thead><tr><th scope="col">Dashboard</th><th scope="col">Tópicos associados</th>
+       <thead><tr><th scope="col">Dashboard</th><th scope="col">Categorias associadas</th>
         <th scope="col">Situação</th><th scope="col">Acessar</th></tr></thead>
        <tbody>{filtered.map(row => <tr key={row.codigo}>
         <td><span className={'table-dot ' + (row.estado === 'publicado' ? 'green' : 'yellow')} />
          <strong>{row.nome}</strong><small className={styles.code}>{row.codigo}</small></td>
-        <td>{row.topicos.length} {row.topicos.length === 1 ? 'tópico' : 'tópicos'}</td>
+        <td>{row.topicos.length} {row.topicos.length === 1 ? 'categoria' : 'categorias'}</td>
         <td><span className={'status ' + (row.estado === 'publicado' ? 'ok' : 'draft')}>
          {row.estado === 'publicado' ? 'Publicado' : row.estado === 'rascunho' ? 'Rascunho' : 'Sem vínculo'}
         </span></td>
         <td><div className={styles.topicLinks}>
          {row.topicos.length === 0
-          ? <Link href="/topicos" className={styles.topicLink}>Vincular a tópico</Link>
+          ? <Link href="/topicos" className={styles.topicLink}>Vincular a categoria</Link>
           : row.topicos.map(topic => <Link key={topic.slug}
              href={'/meus-dashboards/' + encodeURIComponent(topic.slug)
               + '?dashboard=' + encodeURIComponent(row.codigo)}
@@ -143,8 +140,7 @@ export default function ManageDashboards({ query, setQuery }: Props) {
       {filtered.length === 0 && <div className="no-results">Nenhum dashboard corresponde aos filtros informados.</div>}
      </div>}
   </section>
-  <p className={styles.note}>A tabela acima preserva as quatro visualizações implementadas do Call Center.
-   Cadastros personalizados são apresentados separadamente até a conclusão do editor visual e da publicação segura.</p>
-  <ManageDashboardDrafts/>
+  <DrchatNativeCatalogPanel query={query} revision={revision}/>
+  <p className={styles.note}>Editor Visual temporariamente em pausa. Os rascunhos e dashboards publicados existentes permanecem preservados.</p>
  </>;
 }

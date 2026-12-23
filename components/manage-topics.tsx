@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { FolderPlus, Folder, LoaderCircle, RefreshCw, ShieldCheck, ChevronDown, Link2, Pencil, Trash2, X, Save, Unlink } from 'lucide-react';
 import { callCenterTopicLabel } from '@/lib/call-center-design';
 import Link from 'next/link';
+import DrchatNativeCategoryAssociations from './drchat-native-category-associations';
 import { existingDashboards, type DashboardItem } from '@/lib/dashboard-registry';
 
 type Topico={
@@ -45,14 +46,14 @@ export default function ManageTopics(){
    const payload:ListResponse=await response.json();
    if(!response.ok||!Array.isArray(payload.rows)){
     setReady(false);
-    setError(payload.error??'Não foi possível consultar os tópicos.');
+    setError(payload.error??'Não foi possível consultar as categorias.');
     return;
    }
    setTopicos(payload.rows);
    setReady(true);
   }catch{
    setReady(false);
-   setError('Não foi possível consultar o catálogo de tópicos.');
+   setError('Não foi possível consultar o catálogo de categorias.');
   }finally{setLoading(false);}
  },[]);
 
@@ -72,15 +73,15 @@ export default function ManageTopics(){
    });
    const result:CreateResponse=await response.json();
    if(!response.ok){
-    setError(result.error??'Não foi possível criar o tópico.');
+    setError(result.error??'Não foi possível criar a categoria.');
     return;
    }
    setName('');
-   setMessage('Tópico criado. Nenhum usuário recebeu acesso automaticamente.');
+   setMessage('Categoria criada. Nenhum usuário recebeu acesso automaticamente.');
    await load();
    window.dispatchEvent(new Event('dashboard-topics-updated'));
   }catch{
-   setError('Não foi possível salvar o tópico.');
+   setError('Não foi possível salvar a categoria.');
   }finally{setSaving(false);}
  }
 
@@ -91,7 +92,7 @@ export default function ManageTopics(){
    const response=await fetch(`/api/catalogo/topicos/${slug}/dashboards`,{cache:'no-store'});
    const data:{rows?:DashboardItem[];error?:string}=await response.json();
    if(!response.ok||!Array.isArray(data.rows)){
-    setError(data.error??'Não foi possível carregar os dashboards do tópico.');
+    setError(data.error??'Não foi possível carregar os dashboards da categoria.');
     return;
    }
    setItemsByTopic(old=>({...old,[slug]:data.rows!}));
@@ -146,7 +147,7 @@ export default function ManageTopics(){
    });
    const data:{error?:string;result?:{permissoes_contextuais_revogadas?:number}}=await response.json();
    if(!response.ok){
-    setError(data.error??'Não foi possível remover o dashboard do tópico.');
+    setError(data.error??'Não foi possível remover o dashboard da categoria.');
     return;
    }
    setItemsByTopic(old=>({...old,
@@ -154,11 +155,11 @@ export default function ManageTopics(){
    }));
    setPendingUnlink(null);setConfirmCode('');
    const revoked=data.result?.permissoes_contextuais_revogadas??0;
-   setMessage('Dashboard removido deste tópico. Definição e dados originais preservados.'
+   setMessage('Dashboard removido desta categoria. Definição e dados originais preservados.'
     +(revoked>0?' Permissões contextuais revogadas: '+revoked+'.':''));
    await Promise.all([load(),loadDashboards(target.slug)]);
    window.dispatchEvent(new Event('dashboard-topics-updated'));
-  }catch{setError('Não foi possível remover o dashboard do tópico.');}
+  }catch{setError('Não foi possível remover o dashboard da categoria.');}
   finally{setUnlinking(false);}
  }
 
@@ -181,10 +182,10 @@ export default function ManageTopics(){
     body:JSON.stringify({nome:editName.trim()})
    });
    const data:{error?:string}=await response.json();
-   if(!response.ok){setError(data.error??'Não foi possível atualizar o tópico.');return;}
-   setEditingSlug(null);setMessage('Tópico atualizado. O endereço e as permissões foram preservados.');
+   if(!response.ok){setError(data.error??'Não foi possível atualizar a categoria.');return;}
+   setEditingSlug(null);setMessage('Categoria atualizada. O endereço e as permissões foram preservados.');
    await load();window.dispatchEvent(new Event('dashboard-topics-updated'));
-  }catch{setError('Não foi possível atualizar o tópico.');}finally{setMutating(false);}
+  }catch{setError('Não foi possível atualizar a categoria.');}finally{setMutating(false);}
  }
  async function deleteTopic(event:FormEvent<HTMLFormElement>,slug:string) {
   event.preventDefault();
@@ -196,18 +197,18 @@ export default function ManageTopics(){
     body:JSON.stringify({confirmar_slug:slug})
    });
    const data:{error?:string}=await response.json();
-   if(!response.ok){setError(data.error??'Não foi possível excluir o tópico.');return;}
+   if(!response.ok){setError(data.error??'Não foi possível excluir a categoria.');return;}
    setDeletingSlug(null);setConfirmSlug('');setOpened(null);setItemsByTopic({});
-   setMessage('Tópico excluído; dashboards e dados operacionais foram preservados.');
+   setMessage('Categoria excluída; dashboards e dados operacionais foram preservados.');
    await load();window.dispatchEvent(new Event('dashboard-topics-updated'));
-  }catch{setError('Não foi possível excluir o tópico.');}finally{setMutating(false);}
+  }catch{setError('Não foi possível excluir a categoria.');}finally{setMutating(false);}
  }
 
- return <section className="panel manage-topics" aria-label="Gerenciar tópicos">
+ return <section className="panel manage-topics" aria-label="Gerenciar categorias">
   <div className="panel-head">
    <div>
-    <h2>Gerenciar tópicos</h2>
-    <p>Organize os tópicos de Meus Dashboards. O acesso começa sempre restrito.</p>
+    <h2>Gerenciar categorias</h2>
+    <p>Organize as categorias de Meus Dashboards. O acesso começa sempre restrito.</p>
    </div>
    <button type="button" className="outline-button" disabled={loading} onClick={()=>void load()}>
     <RefreshCw size={16}/> Atualizar
@@ -216,31 +217,31 @@ export default function ManageTopics(){
   <div className="manage-topics-content">
    <div className="notice">
     <ShieldCheck size={17}/>
-    <span>Somente administradores podem criar, editar e excluir tópicos. Alterar o nome preserva links e permissões; excluir remove apenas o tópico e seus vínculos.</span>
+    <span>Somente administradores podem criar, editar e excluir categorias. Alterar o nome preserva links e permissões; excluir remove apenas a categoria e seus vínculos.</span>
    </div>
    {error&&<div role="alert" className="topic-message topic-error">{error}
     {!ready&&<p>Se a estrutura ainda não foi instalada, o cadastro permanecerá indisponível até a validação do banco.</p>}
    </div>}
    {message&&<p role="status" className="topic-message topic-success">{message}</p>}
    <form className="topic-create-form" onSubmit={create}>
-    <label htmlFor="topic-name">Nome do novo tópico</label>
+    <label htmlFor="topic-name">Nome da nova categoria</label>
     <div className="topic-create-row">
      <input id="topic-name" value={name} onChange={e=>setName(e.target.value)}
       placeholder="Ex.: Call Center" maxLength={120} required disabled={!ready||saving}/>
      <button type="submit" className="primary-button"
       disabled={!ready||saving||!name.trim()}>
       {saving?<LoaderCircle size={16}/>:<FolderPlus size={16}/>}
-      {saving?'Criando...':'Criar tópico'}
+      {saving?'Criando...':'Criar categoria'}
      </button>
     </div>
-    <small>O tópico será criado sem permissões para gerentes ou usuários comuns.</small>
+    <small>A categoria será criada sem permissões para gerentes ou usuários comuns.</small>
    </form>
    <div className="topic-list-header">
-    <h3>Tópicos cadastrados</h3>
-    <span className="subtle-pill">{ready?topicos.length:0} tópicos</span>
+    <h3>Categorias cadastradas</h3>
+    <span className="subtle-pill">{ready?topicos.length:0} categorias</span>
    </div>
    {loading?<p className="topic-empty" role="status">Carregando catálogo...</p>
-   :ready&&topicos.length===0?<p className="topic-empty">Nenhum tópico cadastrado.</p>
+   :ready&&topicos.length===0?<p className="topic-empty">Nenhuma categoria cadastrada.</p>
    :ready&&<div className="topic-list">
      {topicos.map(t=><div className="topic-list-group" key={t.id}>
       <button type="button" className="topic-list-item topic-toggle" onClick={()=>toggleTopic(t.slug)} aria-expanded={opened===t.slug} aria-controls={`topic-details-${t.slug}`}>
@@ -254,7 +255,7 @@ export default function ManageTopics(){
        <button type="button" className="outline-button topic-delete-button" onClick={()=>startDelete(t)} disabled={mutating||saving}><Trash2 size={14}/> Excluir</button>
       </div>
       {editingSlug===t.slug&&<form className="topic-inline-form" onSubmit={event=>void updateTopic(event,t.slug)}>
-       <label htmlFor={`edit-topic-${t.slug}`}>Nome do tópico (endereço e permissões não mudam)</label>
+       <label htmlFor={`edit-topic-${t.slug}`}>Nome da categoria (endereço e permissões não mudam)</label>
        <div className="topic-create-row">
         <input id={`edit-topic-${t.slug}`} value={editName} required minLength={1} maxLength={120}
          onChange={event=>setEditName(event.target.value)} disabled={mutating}/>
@@ -263,8 +264,8 @@ export default function ManageTopics(){
        </div>
       </form>}
       {deletingSlug===t.slug&&<form className="topic-delete-confirm" onSubmit={event=>void deleteTopic(event,t.slug)}>
-       <strong>Excluir definitivamente o tópico {callCenterTopicLabel(t)}?</strong>
-       <p>Serão desfeitos {t.quantidade_dashboards} vínculos de dashboards e as permissões deste tópico. Os dashboards originais e dados de chamadas serão preservados.</p>
+       <strong>Excluir definitivamente a categoria {callCenterTopicLabel(t)}?</strong>
+       <p>Serão desfeitos {t.quantidade_dashboards} vínculos de dashboards e as permissões desta categoria. Os dashboards originais e dados de chamadas serão preservados.</p>
        <label htmlFor={`delete-topic-${t.slug}`}>Digite <b>{t.slug}</b> para confirmar</label>
        <div className="topic-create-row">
         <input id={`delete-topic-${t.slug}`} value={confirmSlug} autoComplete="off"
@@ -275,8 +276,8 @@ export default function ManageTopics(){
       </form>}
       {opened===t.slug&&<div id={`topic-details-${t.slug}`} className="topic-details">
        <div className="topic-details-header">
-        <strong>Dashboards deste tópico</strong>
-        <Link href={`/meus-dashboards/${t.slug}`} className="outline-button">Abrir tópico</Link>
+        <strong>Dashboards desta categoria</strong>
+        <Link href={`/meus-dashboards/${t.slug}`} className="outline-button">Abrir categoria</Link>
        </div>
        {loadingTopic?<p role="status">Carregando dashboards...</p>
        :<>
@@ -290,7 +291,7 @@ export default function ManageTopics(){
              <small>{d.estado}</small>
              <button type="button" className="outline-button topic-unlink-button"
               onClick={()=>prepareUnlink(t.slug,d)} disabled={unlinking||!!linking||loadingTopic}
-              aria-label={`Remover ${d.nome} do tópico ${callCenterTopicLabel(t)}`}>
+              aria-label={`Remover ${d.nome} da categoria ${callCenterTopicLabel(t)}`}>
               <Unlink size={14}/> Remover
              </button>
             </div>
@@ -298,7 +299,7 @@ export default function ManageTopics(){
            {pendingUnlink?.slug===t.slug&&pendingUnlink.codigo===d.codigo&&
             <form className="topic-unlink-confirm" onSubmit={event=>void unlinkDashboard(event)}>
              <strong>Remover “{d.nome}” apenas de {callCenterTopicLabel(t)}?</strong>
-             <p>O dashboard continuará disponível para outros tópicos. Permissões individuais ligadas a este vínculo serão revogadas. Nenhum gráfico ou dado operacional será apagado.</p>
+             <p>O dashboard continuará disponível para outras categorias. Permissões individuais ligadas a este vínculo serão revogadas. Nenhum gráfico ou dado operacional será apagado.</p>
              <label htmlFor={`unlink-${t.slug}-${d.codigo}`}>Digite <b>{d.codigo}</b> para confirmar</label>
              <div className="topic-create-row">
               <input id={`unlink-${t.slug}-${d.codigo}`} value={confirmCode}
@@ -325,6 +326,7 @@ export default function ManageTopics(){
            &&<small>Todos os dashboards existentes estão associados.</small>}
         </div>
        </>}
+       <DrchatNativeCategoryAssociations key={t.slug} slug={t.slug}/>
       </div>}
      </div>)}
    </div>}

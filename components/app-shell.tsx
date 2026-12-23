@@ -125,7 +125,7 @@ export default function AppShell({section,callView='overview',role,topic}:{secti
  const admin=role==='administrador';
  const callsLive = section === 'chamadas';
  const heading=topic?callCenterTopicLabel(topic):callsLive?'Call Center':active.label;
- const headingDescription=topic?'Dashboards associados a este tópico, conforme permissões.':sectionDescriptions[section];
+ const headingDescription=topic?'Dashboards associados a esta categoria, conforme permissões.':sectionDescriptions[section];
  const presentationAvailable=section==='chamadas'||section==='inicio'||Boolean(topic?.dashboards.length);
 
  return <div className={`app-root ${sidebarCollapsed?'sidebar-collapsed':''} ${callsLive?callCenterStyles.shell:''}`}>
@@ -143,8 +143,8 @@ export default function AppShell({section,callView='overview',role,topic}:{secti
         </button>
         <div id={`nav-group-${group}`} className={`accordion-panel ${expanded?'expanded':''}`} inert={!expanded && !(sidebarCollapsed && desktopNav)}>
           <div className="accordion-panel-inner">
-            {group==='Meus Dashboards' && topicsLoading && <span className="nav-no-access">Carregando tópicos...</span>}
-            {group==='Meus Dashboards' && !topicsLoading && topics.length===0 && operational.length===0 && <span className="nav-no-access">Nenhum tópico autorizado.</span>}
+            {group==='Meus Dashboards' && topicsLoading && <span className="nav-no-access">Carregando categorias...</span>}
+            {group==='Meus Dashboards' && !topicsLoading && topics.length===0 && operational.length===0 && <span className="nav-no-access">Nenhuma categoria autorizada.</span>}
             {group==='Meus Dashboards' && topics.map(t=><Link
               key={t.slug} href={`/meus-dashboards/${t.slug}`} title={callCenterTopicLabel(t)}
               className={`nav-item nav-topic-item ${topic?.slug===t.slug?'active':''}`}
@@ -183,7 +183,7 @@ export default function AppShell({section,callView='overview',role,topic}:{secti
     </div></div>
    {presentationError && <p role="alert" className="presentation-error">{presentationError}</p>}
    {topic ? <nav className={`${callCenterStyles.tabs} ${callCenterStyles.dashboardNav}`}
-      aria-label={`Dashboards do tópico ${heading}`}>
+      aria-label={`Dashboards da categoria ${heading}`}>
       {topic.dashboards.map(d=><Link
        key={d.codigo} href={`/meus-dashboards/${topic.slug}?dashboard=${d.codigo}`}
        className={callCenterStyles.tab}
@@ -198,7 +198,7 @@ export default function AppShell({section,callView='overview',role,topic}:{secti
      <div className="panel-head"><div><h2>Minhas preferências</h2><p>Personalize sua experiência sem alterar o ambiente de outros usuários.</p></div></div>
      <div className="settings-body"><div><strong>Tema da interface</strong><p>Escolha o modo claro ou escuro. A preferência é mantida neste navegador.</p></div><div className="settings-theme-actions"><button type="button" className={`outline-button ${!dark?'selected-theme':''}`} aria-pressed={!dark} onClick={()=>setDark(false)}><Sun size={16}/> Claro</button><button type="button" className={`outline-button ${dark?'selected-theme':''}`} aria-pressed={dark} onClick={()=>setDark(true)}><Moon size={16}/> Escuro</button></div></div>
      {admin && <div className="settings-body"><div><strong>Configurações globais</strong><p>Área reservada aos administradores. Alterações globais estarão disponíveis após definição e validação dos parâmetros persistentes.</p></div><span className="phase-tag">Planejado</span></div>}
-   </section> : topic?.dashboards.length===0 ? <section className="panel topic-empty-panel"><h2>Nenhum dashboard associado</h2><p>Vincule dashboards a este tópico pela Administração para habilitar o menu slider.</p></section> : <SectionContent section={section} callView={callView} query={query} setQuery={setQuery}/>}
+   </section> : topic?.dashboards.length===0 ? <section className="panel topic-empty-panel"><h2>Nenhum dashboard associado</h2><p>Vincule dashboards a esta categoria pela Administração para habilitar o menu slider.</p></section> : <SectionContent section={section} callView={callView} query={query} setQuery={setQuery}/>}
 
    <footer className="footer"><span>dashboard_tools · Identidade visual v4.60</span><span>{callsLive ? 'Chamadas · indicadores reais agregados' : 'Fase 1 — Estrutura e interface · Sem dados reais'}</span></footer>
    </main>

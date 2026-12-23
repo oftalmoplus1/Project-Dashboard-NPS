@@ -4,7 +4,8 @@ import { MessageCircle, CheckCircle2, Clock3, Activity, Layers3, Percent } from 
 import { DrchatBars } from './editor-drchat-block';
 import { formatDrchatMetric, type DrchatView } from '@/lib/editor-drchat-view';
 
-export type DrchatNativeSection = 'overview' | 'platform' | 'origin';
+import type { DrchatNativeSection } from '@/lib/drchat-native-catalog';
+export type { DrchatNativeSection } from '@/lib/drchat-native-catalog';
 export type DrchatNativeData = {
  overview: readonly DrchatView[];
  platform: DrchatView | null;

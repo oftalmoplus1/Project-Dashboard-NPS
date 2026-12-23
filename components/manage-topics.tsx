@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { FolderPlus, Folder, LoaderCircle, RefreshCw, ShieldCheck, ChevronDown, Link2, Pencil, Trash2, X, Save, Unlink } from 'lucide-react';
 import { callCenterTopicLabel } from '@/lib/call-center-design';
 import Link from 'next/link';
+import DrchatNativeCategoryAssociations from './drchat-native-category-associations';
 import { existingDashboards, type DashboardItem } from '@/lib/dashboard-registry';
 
 type Topico={
@@ -325,6 +326,7 @@ export default function ManageTopics(){
            &&<small>Todos os dashboards existentes estão associados.</small>}
         </div>
        </>}
+       <DrchatNativeCategoryAssociations key={t.slug} slug={t.slug}/>
       </div>}
      </div>)}
    </div>}

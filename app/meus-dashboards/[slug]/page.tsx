@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
-import Link from 'next/link';
+import {nativeTopicTabs} from '@/lib/drchat-native-catalog';
 import {parseNativeAssociations} from '@/lib/drchat-native-associations';
 import AppShell from '@/components/app-shell';
 import { SESSION_COOKIE } from '@/lib/server/auth-session';
@@ -37,56 +37,54 @@ export default async function TopicDashboardPage({
 }){
  const user=await getAuthorizedUser();
  if(!user)redirect('/login');
- // Enquanto as APIs de chamadas nao consultarem a ACL contextual,
- // nao expor os indicadores a gerentes por URL direta.
- if(user.role!=='administrador')notFound();
+ const admin=user.role==='administrador';
 
  const {slug}=await params;
  if(!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)||slug.length>120)notFound();
  const token=(await cookies()).get(SESSION_COOKIE)?.value;
  if(!token)redirect('/login');
 
- let topics:unknown;
- let dashboards:unknown;
- try{
-  [topics,dashboards]=await Promise.all([
-   catalogRpc(token,'dashboard_catalogo_listar_topicos',{}),
-   catalogRpc(token,'dashboard_catalogo_listar_dashboards_topico',{p_slug:slug})
-  ]);
- }catch{
-  return <div className="catalog-unavailable" role="alert">Catálogo indisponível. Verifique a migração e tente novamente.</div>;
+ // Consultar somente os vínculos nativos autorizados pela RPC existente.
+ let native:ReturnType<typeof parseNativeAssociations>=null;
+ if(process.env.DRCHAT_NATIVE_CATALOG_ENABLED==='true'&&process.env.DRCHAT_OPERATIONAL_READ_ENABLED==='true'){
+  try{native=parseNativeAssociations(await catalogRpc(token,'dashboard_drchat_native_listar',{}));}
+  catch{/* O catálogo legado continua disponível para administradores. */}
  }
- if(!Array.isArray(topics)||!topics.every(isTopico))notFound();
- const topic=topics.find((t:Topico)=>t.slug===slug);
- const rows=parseActiveDashboardItems(dashboards);
- if(!topic||!rows)notFound();
- const filters=await searchParams;
- if(process.env.DRCHAT_NATIVE_CATALOG_ENABLED==='true'&&process.env.DRCHAT_OPERATIONAL_READ_ENABLED==='true'&&!filters.dashboard){
+ const nativeItems=native?.filter(item=>item.topicSlug===slug)??[];
+ const nativeTabs=nativeTopicTabs(nativeItems);
+ let topic:Topico|undefined;
+ let rows:NonNullable<ReturnType<typeof parseActiveDashboardItems>>=[];
+ if(admin){
   try{
-   const native=parseNativeAssociations(await catalogRpc(token,'dashboard_drchat_native_listar',{}));
-   const items=native?.filter(item=>item.topicSlug===slug)??[];
-   if(items.length){
-    const views={'drchat-visao-geral':'overview','drchat-plataformas':'platform','drchat-origens':'origin'} as const;
-    const labels={'drchat-visao-geral':'Visão geral','drchat-plataformas':'Conversas por plataforma','drchat-origens':'Conversas por origem'} as const;
-    return <main className="panel"><div className="panel-head"><h2>{topic.nome}</h2><Link href="/dashboards">Voltar</Link></div>
-     <div className="topic-association-options">
-      {rows.map(item=><Link className="outline-button" key={item.codigo} href={'/meus-dashboards/'+slug+'?dashboard='+item.codigo}>{item.nome}</Link>)}
-      {items.map(item=><Link className="outline-button" key={item.id+':'+item.codigo} href={'/monitoramento/drchat/'+item.id+'?view='+views[item.codigo]}>{labels[item.codigo]}</Link>)}
-     </div></main>;
-   }
-  }catch{/* Preserve legacy category availability if native catalog fails. */}
+   const [topics,dashboards]=await Promise.all([
+    catalogRpc(token,'dashboard_catalogo_listar_topicos',{}),
+    catalogRpc(token,'dashboard_catalogo_listar_dashboards_topico',{p_slug:slug})
+   ]);
+   if(Array.isArray(topics)&&topics.every(isTopico))topic=topics.find(t=>t.slug===slug);
+   const parsed=parseActiveDashboardItems(dashboards);
+   if(!parsed||!topic)return <div className="catalog-unavailable" role="alert">Catálogo indisponível.</div>;
+   rows=parsed;
+  }catch{
+   return <div className="catalog-unavailable" role="alert">Catálogo indisponível. Verifique a migração e tente novamente.</div>;
+  }
+ }else{
+  // Gestores continuam sem acesso aos dashboards legados por esta rota.
+  if(!nativeItems.length)notFound();
+  topic={nome:nativeItems[0].topicName,slug};
  }
+ const filters=await searchParams;
  if(isRetiredDashboardCode(filters.dashboard))redirect(`/meus-dashboards/${slug}`);
- const chosen=typeof filters.dashboard==='string'?filters.dashboard:rows[0]?.codigo;
- if(chosen&&!rows.some(item=>item.codigo===chosen))notFound();
-
+ if(filters.dashboard!==undefined&&typeof filters.dashboard!=='string')notFound();
+ const chosen=filters.dashboard??rows[0]?.codigo??nativeTabs[0]?.codigo;
+ const nativeActive=nativeTabs.find(tab=>tab.codigo===chosen);
+ if(chosen&&!nativeActive&&!rows.some(item=>item.codigo===chosen))notFound();
  const view=existingDashboards.find(item=>item.codigo===chosen);
- if(chosen&&!view)notFound();
+ if(chosen&&!view&&!nativeActive)notFound();
 
  return <AppShell
   section="chamadas"
   role={user.role}
   callView={view?.callView ?? 'overview'}
-  topic={{nome:topic.nome,slug:topic.slug,dashboards:rows,activeCode:chosen??null}}
+  topic={{nome:topic.nome,slug:topic.slug,dashboards:rows,nativeTabs,activeCode:chosen??null}}
  />;
 }

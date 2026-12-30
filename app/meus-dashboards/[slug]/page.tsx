@@ -72,6 +72,7 @@ export default async function TopicDashboardPage({
   if(!nativeItems.length)notFound();
   topic={nome:nativeItems[0].topicName,slug};
  }
+ if(!topic)notFound();
  const filters=await searchParams;
  if(isRetiredDashboardCode(filters.dashboard))redirect(`/meus-dashboards/${slug}`);
  if(filters.dashboard!==undefined&&typeof filters.dashboard!=='string')notFound();

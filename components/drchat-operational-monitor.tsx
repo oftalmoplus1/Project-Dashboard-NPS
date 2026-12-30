@@ -9,11 +9,13 @@ import type {DrchatView} from '@/lib/editor-drchat-view';
 import DrchatNativeDashboard, {type DrchatNativeSection} from './drchat-native-dashboard';
 import DrchatOperationalBlock from './drchat-operational-block';
 import styles from './dashboard-visual-editor.module.css';
+import cc from './call-center.module.css';
+import {RefreshCw,ShieldCheck} from 'lucide-react';
 
 type Snapshot={version:number;blocks:{block:VisualBlock;view:DrchatView}[];checkpoint:string};
 type State={cycle:number;status:'loading'}|{cycle:number;status:'error'}|{cycle:number;status:'ready';snapshot:Snapshot};
 const formatTime=(date:string)=>new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'}).format(new Date(date));
-export default function DrchatOperationalMonitor({dashboardId,canManagePermissions,initialSection=null}:{dashboardId:string;canManagePermissions:boolean;initialSection?:DrchatNativeSection|null}){
+export default function DrchatOperationalMonitor({dashboardId,canManagePermissions,initialSection=null,embeddedSection}:{dashboardId:string;canManagePermissions:boolean;initialSection?:DrchatNativeSection|null;embeddedSection?:DrchatNativeSection}){
  const [nativeSection,setNativeSection]=useState<DrchatNativeSection|null>(initialSection);
  const [cycle,setCycle]=useState(0);
  const [state,setState]=useState<State>({cycle:0,status:'loading'});
@@ -65,6 +67,16 @@ export default function DrchatOperationalMonitor({dashboardId,canManagePermissio
   platform:visible.snapshot.blocks.find(({block})=>block.metric==='iniciadas'&&block.drchatConfig?.dimension==='plataforma'&&block.drchatConfig.limit==='all')?.view??null,
   origin:visible.snapshot.blocks.find(({block})=>block.metric==='iniciadas'&&block.drchatConfig?.dimension==='origem'&&block.drchatConfig.limit==='all')?.view??null,
  }:null;
+ if(embeddedSection)return <div className={cc.workspace} aria-busy={!visible||visible.status==='loading'}>
+  <div className={cc.header}>
+   <div><p>{visible?.status==='ready'?'Atualizado em '+formatTime(visible.snapshot.checkpoint)+' · São Paulo':'Indicadores de atendimento digital'}</p></div>
+   <div style={{display:'flex',gap:8,flexWrap:'wrap',justifyContent:'flex-end'}}>
+    {canManagePermissions&&visible?.status==='ready'&&<Link className="outline-button" href={'/monitoramento/drchat/'+encodeURIComponent(dashboardId)+'/permissoes'}><ShieldCheck size={16}/> Permissões</Link>}
+    <button type="button" className="outline-button" onClick={()=>setCycle(v=>v+1)} disabled={!visible||visible.status==='loading'}><RefreshCw size={16}/> Atualizar</button>
+   </div>
+  </div>
+  {!visible||visible.status==='loading'?<p role="status" className={cc.loading}>Carregando indicadores...</p>:visible.status==='error'?<p className={cc.alert} role="alert">Dashboard indisponível ou acesso não autorizado. Nenhum dado anterior será exibido.</p>:nativeData&&<DrchatNativeDashboard section={embeddedSection} data={nativeData}/>}
+ </div>;
  return <main className={styles.drchatMonitor}>
   <header className={styles.drchatMonitorHeader}><div><Link href={canManagePermissions?'/dashboards':'/configuracoes'}>Voltar ao menu</Link><h1>Atendimento Digital — DrChat</h1>
    {visible?.status==='ready'&&<p>Versão {visible.snapshot.version} · Dados atualizados até {formatTime(visible.snapshot.checkpoint)} · São Paulo</p>}</div>

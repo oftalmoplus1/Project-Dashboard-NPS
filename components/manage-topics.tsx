@@ -131,6 +131,7 @@ export default function ManageTopics(){
    }
    setMessage('Dashboard associado sem duplicar dados nem conceder novas permissões.');
    await Promise.all([load(),loadDashboards(slug)]);
+   window.dispatchEvent(new Event('dashboard-topics-updated'));
   }catch{
    setError('Não foi possível concluir a associação.');
   }finally{setLinking('');}
@@ -197,7 +198,7 @@ export default function ManageTopics(){
  }
  async function deleteTopic(event:FormEvent<HTMLFormElement>,slug:string) {
   event.preventDefault();
-  if(mutating||confirmSlug!==slug)return;
+  if(mutating||associationBusy||confirmSlug!==slug)return;
   setMutating(true);setError('');setMessage('');
   try{
    const response=await fetch('/api/catalogo/topicos/'+encodeURIComponent(slug),{
@@ -208,7 +209,7 @@ export default function ManageTopics(){
    if(!response.ok){setError(data.error??'Não foi possível excluir a categoria.');return;}
    setDeletingSlug(null);setConfirmSlug('');setOpened(null);setItemsByTopic({});
    setMessage('Categoria excluída; dashboards e dados operacionais foram preservados.');
-   await load();window.dispatchEvent(new Event('dashboard-topics-updated'));
+   await Promise.all([load(),native.load()]);window.dispatchEvent(new Event('dashboard-topics-updated'));
   }catch{setError('Não foi possível excluir a categoria.');}finally{setMutating(false);}
  }
 
@@ -254,12 +255,12 @@ export default function ManageTopics(){
      {topicos.map(t=><div className="topic-list-group" key={t.id}>
       <button type="button" className="topic-list-item topic-toggle" onClick={()=>toggleTopic(t.slug)} aria-expanded={opened===t.slug} aria-controls={`topic-details-${t.slug}`}>
        <Folder size={19}/>
-       <span className="topic-list-info"><strong>{callCenterTopicLabel(t)}</strong><small>{t.quantidade_dashboards} {t.quantidade_dashboards===1?'dashboard associado':'dashboards associados'}</small></span>
+       <span className="topic-list-info"><strong>{callCenterTopicLabel(t)}</strong><small>{t.quantidade_dashboards+native.rows.filter(row=>row.topicSlug===t.slug).length} {t.quantidade_dashboards+native.rows.filter(row=>row.topicSlug===t.slug).length===1?'dashboard associado':'dashboards associados'}</small></span>
        <span className="subtle-pill">#{t.posicao+1}</span>
        <ChevronDown size={16} className={opened===t.slug?'topic-chevron expanded':'topic-chevron'}/>
       </button>
       <div className="topic-action-buttons">
-       <button type="button" className="outline-button" onClick={()=>startEdit(t)} disabled={mutating||saving}><Pencil size={14}/> Editar</button>
+       <button type="button" className="outline-button" onClick={()=>startEdit(t)} disabled={mutating||saving||associationBusy}><Pencil size={14}/> Editar</button>
        <button type="button" className="outline-button topic-delete-button" onClick={()=>startDelete(t)} disabled={mutating||saving}><Trash2 size={14}/> Excluir</button>
       </div>
       {editingSlug===t.slug&&<form className="topic-inline-form" onSubmit={event=>void updateTopic(event,t.slug)}>
@@ -273,7 +274,7 @@ export default function ManageTopics(){
       </form>}
       {deletingSlug===t.slug&&<form className="topic-delete-confirm" onSubmit={event=>void deleteTopic(event,t.slug)}>
        <strong>Excluir definitivamente a categoria {callCenterTopicLabel(t)}?</strong>
-       <p>Serão desfeitos {t.quantidade_dashboards} vínculos de dashboards e as permissões desta categoria. Os dashboards originais e dados de chamadas serão preservados.</p>
+       <p>Serão desfeitos os vínculos de dashboards e as permissões desta categoria. Os dashboards originais e dados operacionais serão preservados.</p>
        <label htmlFor={`delete-topic-${t.slug}`}>Digite <b>{t.slug}</b> para confirmar</label>
        <div className="topic-create-row">
         <input id={`delete-topic-${t.slug}`} value={confirmSlug} autoComplete="off"

@@ -11,17 +11,19 @@ import SectionContent from './section-content';
 import LogoutButton from './logout-button';
 import {parseOperationalCatalog,type OperationalCatalogItem} from '@/lib/drchat-operational-catalog';
 import {parseNativeAssociations,type NativeAssociation} from '@/lib/drchat-native-associations';
+import type {NativeTopicTab} from '@/lib/drchat-native-catalog';
+import DrchatOperationalMonitor from './drchat-operational-monitor';
 import type { DashboardItem } from '@/lib/dashboard-registry';
 
 type TopicView={
  nome:string;
  slug:string;
  dashboards:DashboardItem[];
+ nativeTabs?:NativeTopicTab[];
  activeCode:string|null;
 };
 type TopicNav={nome:string;slug:string};
 const isOldDrchatReport=(item:OperationalCatalogItem)=>item.topicSlug==='drchat'&&item.nome.trim().toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'')==='relatorio drchat';
-const nativeMenuViews={ 'drchat-visao-geral':{view:'overview',label:'Visão geral DrChat'}, 'drchat-plataformas':{view:'platform',label:'Conversas por plataforma'}, 'drchat-origens':{view:'origin',label:'Conversas por origem'} } as const;
 
 
 export default function AppShell({section,callView='overview',role,topic}:{section:Section;callView?:CallCenterView;role:'administrador'|'gestor';topic?:TopicView}){
@@ -109,15 +111,17 @@ export default function AppShell({section,callView='overview',role,topic}:{secti
    const id=++request;setOperational([]);setNativeMenu([]);
    try{
     const response=await fetch('/api/drchat/catalogo',{cache:'no-store',redirect:'error'});
-    if(!response.ok)return;
-    const data=await response.json();const rows=parseOperationalCatalog(data?.rows);
-    if(live&&id===request&&rows)setOperational(rows.filter(item=>!isOldDrchatReport(item)));
-    if(role==='gestor'&&rows?.some(isOldDrchatReport)){
-     const oldIds=new Set(rows.filter(isOldDrchatReport).map(item=>item.id));
+    if(response.ok){
+     const data=await response.json();const rows=parseOperationalCatalog(data?.rows);
+     if(live&&id===request&&rows)setOperational(rows.filter(item=>!isOldDrchatReport(item)));
+    }
+   }catch{/* fail closed */}
+   try{
+    if(role==='gestor'){
      const nativeResponse=await fetch('/api/drchat/categorias',{cache:'no-store',redirect:'error'});
      if(!nativeResponse.ok)return;
      const native=parseNativeAssociations((await nativeResponse.json()).rows);
-     if(live&&id===request&&native)setNativeMenu(native.filter(item=>oldIds.has(item.id)));
+     if(live&&id===request&&native)setNativeMenu(native);
     }
    }catch{/* fail closed */}
   }
@@ -134,16 +138,20 @@ export default function AppShell({section,callView='overview',role,topic}:{secti
  useEffect(()=>{const media=window.matchMedia('(min-width: 761px)');const sync=()=>setDesktopNav(media.matches);sync();media.addEventListener('change',sync);return()=>media.removeEventListener('change',sync)},[]);
  const active=sections.find(s=>s.slug===section)!;
  const admin=role==='administrador';
- const callsLive = section === 'chamadas';
+ const nativeActive=topic?.nativeTabs?.find(tab=>tab.codigo===topic?.activeCode);
+ const drchatLive=Boolean(nativeActive);
+ const callsLive = section === 'chamadas'&&!drchatLive;
+ const dashboardLive=callsLive||drchatLive;
+ const menuTopics=Array.from(new Map([...topics,...nativeMenu.map(item=>({nome:item.topicName,slug:item.topicSlug}))].map(item=>[item.slug,item])).values());
  const heading=topic?callCenterTopicLabel(topic):callsLive?'Call Center':active.label;
  const headingDescription=topic?'Dashboards associados a esta categoria, conforme permissões.':sectionDescriptions[section];
  const presentationAvailable=section==='chamadas'||section==='inicio'||Boolean(topic?.dashboards.length);
 
- return <div className={`app-root ${sidebarCollapsed?'sidebar-collapsed':''} ${callsLive?callCenterStyles.shell:''}`}>
+ return <div className={`app-root ${sidebarCollapsed?'sidebar-collapsed':''} ${dashboardLive?callCenterStyles.shell:''}`}>
   {mobileOpen && <button className="backdrop" aria-label="Fechar menu" onClick={()=>setMobileOpen(false)}/>}
   <aside className={`sidebar ${mobileOpen?'sidebar-open':''}`} aria-label="Navegação principal">
    <div className="brand"><div className="brand-mark"><Image src="/logo-empresa.png" width={48} height={48} alt="Logomarca da empresa" priority/></div><div className="brand-copy"><strong>dashboard<span>_tools</span></strong><small>Business intelligence</small></div><button type="button" className="icon-button desktop-collapse" title={sidebarCollapsed?'Expandir menu lateral':'Recolher menu lateral'} aria-label={sidebarCollapsed?'Expandir menu lateral':'Recolher menu lateral'} aria-expanded={!sidebarCollapsed} onClick={()=>setSidebarCollapsed(v=>!v)}>{sidebarCollapsed?<PanelLeftOpen size={19}/>:<PanelLeftClose size={19}/>}</button><button className="mobile-close icon-button" aria-label="Fechar menu" onClick={()=>setMobileOpen(false)}><X size={18}/></button></div>
-   <div className="workspace-label"><span className="workspace-icon">D</span><div className="workspace-copy"><strong>Ambiente corporativo</strong><small>{callsLive ? 'Indicadores conectados' : 'Espaço de demonstração'}</small></div><ChevronDown size={15}/></div>
+   <div className="workspace-label"><span className="workspace-icon">D</span><div className="workspace-copy"><strong>Ambiente corporativo</strong><small>{dashboardLive ? 'Indicadores conectados' : 'Espaço de demonstração'}</small></div><ChevronDown size={15}/></div>
    <nav className="side-nav" aria-label="Categorias">
     {(['Meus Dashboards','Administração'] as const).filter(group=>group!=='Administração'||admin).map(group=>{
       const expanded=openGroup===group;
@@ -155,15 +163,14 @@ export default function AppShell({section,callView='overview',role,topic}:{secti
         <div id={`nav-group-${group}`} className={`accordion-panel ${expanded?'expanded':''}`} inert={!expanded && !(sidebarCollapsed && desktopNav)}>
           <div className="accordion-panel-inner">
             {group==='Meus Dashboards' && topicsLoading && <span className="nav-no-access">Carregando categorias...</span>}
-            {group==='Meus Dashboards' && !topicsLoading && topics.length===0 && operational.length===0 && nativeMenu.length===0 && <span className="nav-no-access">Nenhuma categoria autorizada.</span>}
-            {group==='Meus Dashboards' && topics.map(t=><Link
+            {group==='Meus Dashboards' && !topicsLoading && menuTopics.length===0 && operational.length===0 && <span className="nav-no-access">Nenhuma categoria autorizada.</span>}
+            {group==='Meus Dashboards' && menuTopics.map(t=><Link
               key={t.slug} href={`/meus-dashboards/${t.slug}`} title={callCenterTopicLabel(t)}
               className={`nav-item nav-topic-item ${topic?.slug===t.slug?'active':''}`}
               aria-current={topic?.slug===t.slug?'page':undefined}>
               <Folder size={18} strokeWidth={1.9}/><span className="nav-item-label">{callCenterTopicLabel(t)}</span>
              </Link>)}
             {group==='Meus Dashboards' && operational.map(d=><Link key={d.topicSlug+':'+d.id} href={'/monitoramento/drchat/'+encodeURIComponent(d.id)} title={d.topicName+' · '+d.nome} className="nav-item nav-topic-item"><Tv size={18} strokeWidth={1.9}/><span className="nav-item-label">{d.topicName+' · '+d.nome}</span></Link>)}
-            {group==='Meus Dashboards' && nativeMenu.map(d=><Link key={d.topicSlug+':'+d.id+':'+d.codigo} href={'/monitoramento/drchat/'+encodeURIComponent(d.id)+'?view='+nativeMenuViews[d.codigo].view} title={d.topicName+' · '+nativeMenuViews[d.codigo].label} className="nav-item nav-topic-item"><Tv size={18} strokeWidth={1.9}/><span className="nav-item-label">{d.topicName+' · '+nativeMenuViews[d.codigo].label}</span></Link>)}
             {items.map(item=>{const Icon=item.icon;return <Link key={item.slug} href={`/${item.slug}`} title={item.label} className={`nav-item ${section===item.slug?'active':''}`} aria-current={section===item.slug?'page':undefined}><Icon size={18} strokeWidth={1.9}/><span className="nav-item-label">{item.label}</span></Link>})}
           </div>
         </div>
@@ -172,9 +179,9 @@ export default function AppShell({section,callView='overview',role,topic}:{secti
     {admin && <Link href="/inicio" title="Visão geral demonstrativa" className={`nav-item settings-direct-link ${section==='inicio'?'active':''}`} aria-current={section==='inicio'?'page':undefined}><span className="nav-settings-icon">{(() => { const Icon=sections.find(s=>s.slug==='inicio')!.icon;return <Icon size={18} strokeWidth={1.9}/> })()}</span><span className="nav-item-label">Visão geral demonstrativa</span></Link>}
     <Link href="/configuracoes" title="Configurações" className={`nav-item settings-direct-link ${section==='configuracoes'?'active':''}`} aria-current={section==='configuracoes'?'page':undefined}><span className="nav-settings-icon">{(() => { const Icon=sections.find(s=>s.slug==='configuracoes')!.icon;return <Icon size={18} strokeWidth={1.9}/> })()}</span><span className="nav-item-label">Configurações</span></Link>
    </nav>
-   <div className="sidebar-bottom"><div className="demo-flag"><ShieldCheck size={17}/><span className="sidebar-detail">{callsLive ? 'Chamadas · dados reais' : 'Ambiente visual de demonstração'}<br/><small>{callsLive ? 'Indicadores agregados do Supabase' : 'Sem conexão com dados reais'}</small></span></div><div className="account"><div className="avatar">AD</div><div className="sidebar-detail"><strong>{callsLive ? 'Usuário autenticado' : 'Usuário'}</strong><small>{callsLive ? 'Acesso autorizado' : 'Sessão autenticada'}</small></div><ChevronDown size={16}/></div></div>
+   <div className="sidebar-bottom"><div className="demo-flag"><ShieldCheck size={17}/><span className="sidebar-detail">{drchatLive?'DrChat · dados reais':callsLive ? 'Chamadas · dados reais' : 'Ambiente visual de demonstração'}<br/><small>{dashboardLive ? 'Indicadores agregados do Supabase' : 'Sem conexão com dados reais'}</small></span></div><div className="account"><div className="avatar">AD</div><div className="sidebar-detail"><strong>{dashboardLive ? 'Usuário autenticado' : 'Usuário'}</strong><small>{dashboardLive ? 'Acesso autorizado' : 'Sessão autenticada'}</small></div><ChevronDown size={16}/></div></div>
   </aside>
-  <div className="main-column"><header className="topbar"><div className="topbar-left"><button className="icon-button mobile-menu" aria-label="Abrir menu" onClick={()=>setMobileOpen(true)}><Menu size={21}/></button><span className="breadcrumb">dashboard_tools</span><span className="crumb-sep">/</span><strong>{heading}</strong></div><div className="top-actions"><span className="demo-pill">{callsLive?'Call Center':'Protótipo · Fase 1'}</span><button className="icon-button" aria-label={dark?'Ativar tema claro':'Ativar tema escuro'} onClick={()=>setDark(!dark)}>{dark?<Sun size={19}/>:<Moon size={19}/>}</button><span className="top-avatar">AD</span><LogoutButton/></div></header>
+  <div className="main-column"><header className="topbar"><div className="topbar-left"><button className="icon-button mobile-menu" aria-label="Abrir menu" onClick={()=>setMobileOpen(true)}><Menu size={21}/></button><span className="breadcrumb">dashboard_tools</span><span className="crumb-sep">/</span><strong>{heading}</strong></div><div className="top-actions"><span className="demo-pill">{drchatLive?'DrChat':callsLive?'Call Center':'Protótipo · Fase 1'}</span><button className="icon-button" aria-label={dark?'Ativar tema claro':'Ativar tema escuro'} onClick={()=>setDark(!dark)}>{dark?<Sun size={19}/>:<Moon size={19}/>}</button><span className="top-avatar">AD</span><LogoutButton/></div></header>
    <main ref={presentationRef} className={`main-content presentation-surface ${presenting?'presentation-active':''}`}
       onMouseMove={presenting?showExit:undefined} onTouchStart={presenting?showExit:undefined}>
     {presenting && <button type="button" className={`presentation-exit ${exitVisible?'visible':''}`}
@@ -191,13 +198,13 @@ export default function AppShell({section,callView='overview',role,topic}:{secti
         aria-label="Iniciar modo de apresentação" onClick={()=>void enterPresentation()}>
         <Tv size={21} aria-hidden="true"/>
       </button>}
-      {!callsLive && <button className="outline-button" onClick={()=>window.alert('Esta é uma demonstração visual. A ajuda contextual será implementada em uma fase futura.')}><CircleHelp size={16}/> Sobre a fase 1</button>}
+      {!dashboardLive && <button className="outline-button" onClick={()=>window.alert('Esta é uma demonstração visual. A ajuda contextual será implementada em uma fase futura.')}><CircleHelp size={16}/> Sobre a fase 1</button>}
     </div></div>
    {presentationError && <p role="alert" className="presentation-error">{presentationError}</p>}
    {topic ? <nav className={`${callCenterStyles.tabs} ${callCenterStyles.dashboardNav}`}
       aria-label={`Dashboards da categoria ${heading}`}>
-      {topic.dashboards.map(d=><Link
-       key={d.codigo} href={`/meus-dashboards/${topic.slug}?dashboard=${d.codigo}`}
+      {[...topic.dashboards,...(topic.nativeTabs??[])].map(d=><Link
+       key={d.codigo} href={`/meus-dashboards/${topic.slug}?dashboard=${encodeURIComponent(d.codigo)}`}
        className={callCenterStyles.tab}
        aria-current={topic.activeCode===d.codigo?'page':undefined}>{d.nome}</Link>)}
      </nav>
@@ -210,9 +217,9 @@ export default function AppShell({section,callView='overview',role,topic}:{secti
      <div className="panel-head"><div><h2>Minhas preferências</h2><p>Personalize sua experiência sem alterar o ambiente de outros usuários.</p></div></div>
      <div className="settings-body"><div><strong>Tema da interface</strong><p>Escolha o modo claro ou escuro. A preferência é mantida neste navegador.</p></div><div className="settings-theme-actions"><button type="button" className={`outline-button ${!dark?'selected-theme':''}`} aria-pressed={!dark} onClick={()=>setDark(false)}><Sun size={16}/> Claro</button><button type="button" className={`outline-button ${dark?'selected-theme':''}`} aria-pressed={dark} onClick={()=>setDark(true)}><Moon size={16}/> Escuro</button></div></div>
      {admin && <div className="settings-body"><div><strong>Configurações globais</strong><p>Área reservada aos administradores. Alterações globais estarão disponíveis após definição e validação dos parâmetros persistentes.</p></div><span className="phase-tag">Planejado</span></div>}
-   </section> : topic?.dashboards.length===0 ? <section className="panel topic-empty-panel"><h2>Nenhum dashboard associado</h2><p>Vincule dashboards a esta categoria pela Administração para habilitar o menu slider.</p></section> : <SectionContent section={section} callView={callView} query={query} setQuery={setQuery}/>}
+   </section> : nativeActive ? <DrchatOperationalMonitor key={nativeActive.dashboardId} dashboardId={nativeActive.dashboardId} canManagePermissions={admin} embeddedSection={nativeActive.section}/> : topic?.dashboards.length===0 ? <section className="panel topic-empty-panel"><h2>Nenhum dashboard associado</h2><p>Vincule dashboards a esta categoria pela Administração para habilitar o menu slider.</p></section> : <SectionContent section={section} callView={callView} query={query} setQuery={setQuery}/>}
 
-   <footer className="footer"><span>dashboard_tools · Identidade visual v4.60</span><span>{callsLive ? 'Chamadas · indicadores reais agregados' : 'Fase 1 — Estrutura e interface · Sem dados reais'}</span></footer>
+   <footer className="footer"><span>dashboard_tools · Identidade visual v4.60</span><span>{drchatLive?'DrChat · indicadores reais agregados':callsLive ? 'Chamadas · indicadores reais agregados' : 'Fase 1 — Estrutura e interface · Sem dados reais'}</span></footer>
    </main>
   </div>
  </div>

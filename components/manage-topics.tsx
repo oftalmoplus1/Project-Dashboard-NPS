@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { FolderPlus, Folder, LoaderCircle, RefreshCw, ShieldCheck, ChevronDown, Link2, Pencil, Trash2, X, Save, Unlink } from 'lucide-react';
 import { callCenterTopicLabel } from '@/lib/call-center-design';
 import Link from 'next/link';
-import {useDrchatNativeCategoryAssociations,nativeLabels,nativeViews} from './drchat-native-category-associations';
+import {useDrchatNativeCategoryAssociations,nativeLabels} from './drchat-native-category-associations';
+import {nativeTopicHref} from '@/lib/drchat-native-catalog';
 import {nativeCodes} from '@/lib/drchat-native-associations';
 import { existingDashboards, type DashboardItem } from '@/lib/dashboard-registry';
 
@@ -327,7 +328,7 @@ export default function ManageTopics(){
           </li>)}
           {nativeRows.map(d=><li className="topic-dashboard-entry" key={d.id+':'+d.codigo}>
            <div className="topic-dashboard-row">
-            <Link href={'/monitoramento/drchat/'+encodeURIComponent(d.id)+'?view='+nativeViews[d.codigo]}>{nativeLabels[d.codigo]}</Link>
+            <Link href={nativeTopicHref(d)}>{nativeLabels[d.codigo]}</Link>
             <div className="topic-dashboard-entry-actions">
              <small>publicado</small>
              <button type="button" className="outline-button topic-unlink-button" disabled={associationBusy}

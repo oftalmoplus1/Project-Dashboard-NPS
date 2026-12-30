@@ -117,8 +117,9 @@ Ler os documentos específicos antes de trabalhar em cada área. Datas e estados
 
 ### Registro de decisões recentes (30/12/2026)
 
-- PR #70 integrou a estrutura inicial DrChat; #71 unificou catálogo/associações; #72 ocultou atalho antigo sem eliminar a fonte; #73 integrou DrChat ao AppShell e às abas contextuais, reutilizando o padrão Call Center. O merge foi confirmado, mas não há comprovação de todos os testes automatizados ou da última validação visual em produção.
+- PR #70 integrou a estrutura inicial DrChat; #71 unificou catálogo/associações; #72 ocultou atalho antigo sem eliminar a fonte; #73 integrou DrChat ao AppShell e às abas contextuais, reutilizando o padrão Call Center. O merge foi confirmado e o responsável aprovou visualmente as três telas em produção em 30/12/2026. A aprovação não comprova ACL, hover, cobertura ou testes automatizados.
 - A consulta de verificação exibida pelo responsável confirmou existência da tabela de associações, três RPCs públicas e USAGE do schema. Não inferir que todos os grants, ACLs, seed, flags ou deploy atuais foram verificados só por essa consulta. Confirmar estado atual quando precisar mexer no banco.
-- Pendências técnicas a verificar antes de ampliar escopo: validação visual e regressão automatizada pós-merge, comportamento das permissões reais, cobertura do tooltip padrão no DrChat, dependência residual do relatório publicado, e atualização do README/documentação histórica quando pertinente.
+- Próxima entrega aprovada: consolidação, filtros dinâmicos de período e independência de blocos do Editor Visual, em fases conforme `docs/drchat-periodos-dinamicos.md`. Manter o recorte inicial até validar a cobertura real; sem alteração de Call Center ou retomada do editor.
+- Pendências técnicas: CI da base 33ce546 com job SQL aprovado e job de aplicação bloqueado por auditoria moderada (semver/minimatch); verificação de permissões reais, tooltip padrão no DrChat e dependência residual do relatório publicado.
 
 **Regra final:** antes de agir, ler este contrato, conferir o estado real e preservar tudo que não faz parte da solicitação. Se uma nova decisão mudar este contrato, registrar a mudança de maneira explícita.

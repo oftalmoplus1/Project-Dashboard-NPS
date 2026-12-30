@@ -18,3 +18,17 @@ Data: 30/12/2026. Base Git: 33ce54621ba618cc5cceafc4818b7c5b566071f3. O respons�
 
 ## Estado
 Somente diagnóstico e documentação nesta etapa; nenhum SQL de escrita, código funcional, merge, deploy ou ampliação de permissões. A expansão de datas está bloqueada até conferir evidência real do banco e da origem. O intervalo original permanece ativo e inalterado.
+
+## Resultado do preflight — 30/12/2026
+
+CSV recebido: Supabase Snippet Untitled query 960 (1).csv, 61 linhas, consulta 13:25:22 UTC (10:25:22 BRT). 52 dias de 09/11 a 30/12, todos com registros. Empresa única. Histórico: 2.384 execuções bem-sucedidas, 26/05 03:00 UTC a 09/12 03:00 UTC; incremental: 1.638 execuções bem-sucedidas, 09/12 03:00 UTC a 30/12 13:10 UTC; fronteira coincidente, nenhuma lacuna, janela inválida, divergência, falha ou reserva ativa nos resultados. Lag incremental 15,37 min. Sem criação nula, futura ou não finita. Todos os 52 agregados diários têm registros = IDs distintos = sincronizadas, sem não sincronizadas; status, origem e plataforma reconciliam aritmeticamente por dia. Não prova unicidade entre dias nem completude externa.
+
+| Recorte de criação (BRT) | Iniciadas | Concluídas | Pendentes | Em andamento | Outras | Contato | Empresa | WhatsApp | WebChat |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 09/11–08/12 | 24989 | 24846 | 17 | 126 | 0 | 14203 | 10786 | 19558 | 5431 |
+| 09/12–30/12 (hoje parcial) | 13194 | 12865 | 244 | 85 | 0 | 7591 | 5603 | 9597 | 3597 |
+| 09/11–30/12 (hoje parcial) | 38183 | 37711 | 261 | 211 | 0 | 21794 | 16389 | 29155 | 9028 |
+
+Hoje: 123 conversas observadas até a consulta, não total do dia; último checkpoint 10:10 BRT. Recorte novo de dias fechados 09/12–29/12: 13.071 conversas observadas. Reconciliar relatório original DrChat por data de criação, todas as equipes, mesma empresa, todas as situações/plataformas/origens, 09/12–29/12 inclusive, fuso São Paulo. Comparar marginais diárias e totais; status podem evoluir entre snapshots. Não exigir equivalência de status de exportações distantes.
+
+RPCs públicas de catálogo nativo e indicador operacional existem, invoker, authenticated EXECUTE=true, anon/service_role=false; resolvedor interno existe e nenhum dos três papéis de cliente tem EXECUTE. Não prova autorização por JWT nem permissões de todas as funções/tabelas. Próximo bloqueio para ativar períodos adicionais: conciliação externa, contrato de leitura nativo e CI. Não mudar SQL de produção ou permissões com esta evidência isolada. O resultado original coincide com as capturas aprovadas.

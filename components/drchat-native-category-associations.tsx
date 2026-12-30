@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useState,useCallback} from 'react';
 
-import {nativeCodes,parseNativeAssociations,type NativeAssociation,type NativeCode} from '@/lib/drchat-native-associations';
+import {parseNativeAssociations,type NativeAssociation,type NativeCode} from '@/lib/drchat-native-associations';
 import {parseOperationalCatalog} from '@/lib/drchat-operational-catalog';
 export const nativeLabels:Record<NativeCode,string>={'drchat-visao-geral':'Visão geral DrChat','drchat-plataformas':'Conversas por plataforma','drchat-origens':'Conversas por origem'};
 export const nativeViews:Record<NativeCode,string>={'drchat-visao-geral':'overview','drchat-plataformas':'platform','drchat-origens':'origin'};
@@ -15,9 +15,9 @@ export function useDrchatNativeCategoryAssociations(slug:string|null){
  const [confirm,setConfirm]=useState('');
  const load=useCallback(async(signal?:AbortSignal)=>{
   setState('loading');setRows([]);setSources([]);
-  if(!slug){setState('disabled');return;}
   try{
    const response=await fetch('/api/drchat/categorias',{cache:'no-store',signal});
+   if(signal?.aborted)return;
    if(response.status===404){setState('disabled');return;}
    if(!response.ok)throw Error();
    const parsed=parseNativeAssociations((await response.json()).rows);
@@ -26,11 +26,11 @@ export function useDrchatNativeCategoryAssociations(slug:string|null){
    const items=parseOperationalCatalog((await catalog.json()).rows);
    if(!parsed||!items)throw Error();
    if(signal?.aborted)return;
-   setRows(parsed.filter(r=>r.topicSlug===slug));
+   setRows(parsed);
    setSources(Array.from(new Map(items.map(i=>[i.id,{id:i.id,nome:i.nome}])).values()));
    setState('ready');
   }catch{if(!signal?.aborted)setState('error');}
- },[slug]);
+ },[]);
  useEffect(()=>{const controller=new AbortController();void load(controller.signal);return()=>controller.abort();},[load]);
  async function mutate(id:string,codigo:NativeCode,remove:boolean){
   if(!slug||busy||state!=='ready'||(remove&&confirm!==codigo))return;

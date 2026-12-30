@@ -18,9 +18,9 @@ const metrics = [
  { key: 'iniciadas', label: 'Conversas iniciadas', icon: MessageCircle, tone: 'neutral' },
  { key: 'concluidas', label: 'Conversas concluídas', icon: CheckCircle2, tone: 'positive' },
  { key: 'pendentes', label: 'Conversas pendentes', icon: Clock3, tone: 'neutral' },
- { key: 'em_andamento', label: 'Conversas em andamento', icon: Activity, tone: 'blue' },
- { key: 'outras', label: 'Outras situações', icon: Layers3, tone: 'yellow' },
- { key: 'taxa_conclusao_pct', label: 'Taxa de conclusão', icon: Percent, tone: 'teal' },
+ { key: 'em_andamento', label: 'Conversas em andamento', icon: Activity, tone: 'neutral' },
+ { key: 'outras', label: 'Outras situações', icon: Layers3, tone: 'neutral' },
+ { key: 'taxa_conclusao_pct', label: 'Taxa de conclusão', icon: Percent, tone: 'positive' },
 ] as const;
 
 // Presentation only: the caller must supply validated, authorized operational data.

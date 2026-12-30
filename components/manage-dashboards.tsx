@@ -69,7 +69,7 @@ export default function ManageDashboards({ query, setQuery }: Props) {
      const sources=parseOperationalCatalog((await catalog.json()).rows);
      if(!links||!sources)throw Error();
      const unique=Array.from(new Map(sources.map(source=>[source.id,source])).values());
-     const native:InventoryDashboard[]=unique.flatMap(source=>nativeCodes.map(codigo=>{
+     const native:InventoryDashboard[]=unique.flatMap(source=>nativeCodes.map<InventoryDashboard>(codigo=>{
       const topicos=links.filter(link=>link.id===source.id&&link.codigo===codigo).map(link=>({slug:link.topicSlug,nome:link.topicName}));
       return {codigo,nome:nativeLabels[codigo]+(unique.length>1?' — '+source.nome:''),estado:topicos.length?'publicado':'disponivel',topicos,native:{id:source.id,codigo}};
      }));

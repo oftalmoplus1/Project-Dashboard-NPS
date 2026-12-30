@@ -111,9 +111,12 @@ export default function AppShell({section,callView='overview',role,topic}:{secti
    const id=++request;setOperational([]);setNativeMenu([]);
    try{
     const response=await fetch('/api/drchat/catalogo',{cache:'no-store',redirect:'error'});
-    if(!response.ok)return;
-    const data=await response.json();const rows=parseOperationalCatalog(data?.rows);
-    if(live&&id===request&&rows)setOperational(rows.filter(item=>!isOldDrchatReport(item)));
+    if(response.ok){
+     const data=await response.json();const rows=parseOperationalCatalog(data?.rows);
+     if(live&&id===request&&rows)setOperational(rows.filter(item=>!isOldDrchatReport(item)));
+    }
+   }catch{/* fail closed */}
+   try{
     if(role==='gestor'){
      const nativeResponse=await fetch('/api/drchat/categorias',{cache:'no-store',redirect:'error'});
      if(!nativeResponse.ok)return;
@@ -135,7 +138,7 @@ export default function AppShell({section,callView='overview',role,topic}:{secti
  useEffect(()=>{const media=window.matchMedia('(min-width: 761px)');const sync=()=>setDesktopNav(media.matches);sync();media.addEventListener('change',sync);return()=>media.removeEventListener('change',sync)},[]);
  const active=sections.find(s=>s.slug===section)!;
  const admin=role==='administrador';
- const nativeActive=topic?.nativeTabs?.find(tab=>tab.codigo===topic.activeCode);
+ const nativeActive=topic?.nativeTabs?.find(tab=>tab.codigo===topic?.activeCode);
  const drchatLive=Boolean(nativeActive);
  const callsLive = section === 'chamadas'&&!drchatLive;
  const dashboardLive=callsLive||drchatLive;

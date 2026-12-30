@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { RefreshCw, Search, ShieldCheck } from 'lucide-react';
 import { callCenterTopicLabel } from '@/lib/call-center-design';
 import { isExistingDashboardCode } from '@/lib/dashboard-registry';
-import {nativeLabels,nativeViews} from './drchat-native-category-associations';
+import {nativeLabels} from './drchat-native-category-associations';
+import {nativeTopicHref} from '@/lib/drchat-native-catalog';
 import {nativeCodes,parseNativeAssociations,type NativeCode} from '@/lib/drchat-native-associations';
 import {parseOperationalCatalog} from '@/lib/drchat-operational-catalog';
 import styles from './manage-dashboards.module.css';
@@ -156,7 +157,7 @@ export default function ManageDashboards({ query, setQuery }: Props) {
          {row.topicos.length === 0
           ? <Link href="/topicos" className={styles.topicLink}>Vincular a categoria</Link>
           : row.topicos.map(topic => <Link key={topic.slug}
-             href={row.native?'/monitoramento/drchat/'+encodeURIComponent(row.native.id)+'?view='+nativeViews[row.native.codigo]:'/meus-dashboards/' + encodeURIComponent(topic.slug)
+             href={row.native?nativeTopicHref({id:row.native.id,codigo:row.native.codigo,topicSlug:topic.slug}):'/meus-dashboards/' + encodeURIComponent(topic.slug)
               + '?dashboard=' + encodeURIComponent(row.codigo)}
              className={styles.topicLink}>{callCenterTopicLabel(topic)}</Link>)}
         </div></td>

@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'editor-drchat-settings-'));
 const compiler=createRequire(import.meta.url).resolve('typescript/lib/tsc.js');
-execFileSync(process.execPath,[compiler,'lib/editor-drchat-settings.ts','lib/editor-publication-eligibility.ts','lib/editor-layout-v3-proposal.ts','lib/editor-drchat-view.ts','lib/editor-drchat-template.ts','lib/drchat-team-directory.ts','lib/drchat-operational-candidate.ts','lib/drchat-operational-payload.ts','lib/drchat-operational-acl.ts',
+execFileSync(process.execPath,[compiler,'lib/editor-drchat-settings.ts','lib/editor-publication-eligibility.ts','lib/editor-layout-v3-proposal.ts','lib/editor-drchat-view.ts','lib/editor-drchat-template.ts','lib/drchat-team-directory.ts','lib/drchat-operational-candidate.ts','lib/drchat-operational-payload.ts','lib/drchat-operational-acl.ts','lib/drchat-native-period.ts',
  '--target','ES2022','--module','commonjs','--strict','--skipLibCheck','--outDir',tmp],{cwd:root});
 const {default:lib}=await import(pathToFileURL(path.join(tmp,'editor-drchat-settings.js')).href);
 const {default:layout}=await import(pathToFileURL(path.join(tmp,'editor-layout-contract.js')).href);
@@ -22,6 +22,7 @@ const {default:directory}=await import(pathToFileURL(path.join(tmp,'drchat-team-
 const {default:operational}=await import(pathToFileURL(path.join(tmp,'drchat-operational-candidate.js')).href);
 const {default:payload}=await import(pathToFileURL(path.join(tmp,'drchat-operational-payload.js')).href);
 const {default:acl}=await import(pathToFileURL(path.join(tmp,'drchat-operational-acl.js')).href);
+const {default:period}=await import(pathToFileURL(path.join(tmp,'drchat-native-period.js')).href);
 after(()=>fs.rmSync(tmp,{recursive:true,force:true}));
 const today='2026-12-09';
 const range={start:'2026-05-26',end:'2026-05-31'};
@@ -254,4 +255,31 @@ test('ACL contracts reject extras, duplicates, malformed revision and unidentifi
  for(const input of [{...snapshot,revision:-1},{...snapshot,users:[user,user]},{...snapshot,users:[{...user,email:'x'.repeat(321)}]},{...snapshot,users:[{...user,manager:false}]},{...snapshot,users:[{...user,token:'secret'}]}])assert.equal(acl.parseAclSnapshot(input),null);
  assert.deepEqual(acl.parseAclMutation({userId,grant:true,revision:0}),{userId,grant:true,revision:0});
  for(const input of [{userId,grant:'true',revision:0},{userId,grant:true,revision:-1},{userId:'x',grant:true,revision:0},{userId,grant:true,revision:0,role:'admin'}])assert.equal(acl.parseAclMutation(input),null);
+});
+
+
+test('DrChat native range: closed coverage does not authorize today or silently truncate presets',()=>{
+ const coverage={start:'2026-11-09',end:'2026-12-29',today:'2026-12-30',allowPartialToday:false,maxDays:90};
+ assert.deepEqual(period.drchatPresetRange('yesterday',coverage),{start:'2026-12-29',end:'2026-12-29'});
+ assert.deepEqual(period.drchatPresetRange('custom',coverage,{start:'2026-12-09',end:'2026-12-29'}),{start:'2026-12-09',end:'2026-12-29'});
+ for(const preset of ['today','last7','month'])assert.equal(period.drchatPresetRange(preset,coverage),null);
+ for(const range of [
+  {start:'2026-11-08',end:'2026-12-29'},
+  {start:'2026-12-29',end:'2026-12-28'},
+  {start:'2026-12-30',end:'2026-12-30'},
+  {start:'2026-12-01',end:'2026-12-31'},
+  {start:'2026-11-31',end:'2026-12-01'},
+  {start:'2026-12-09',end:'2026-12-29',company:'forged'},
+ ])assert.equal(period.parseDrchatNativeRange(range,coverage),null);
+ assert.equal(period.parseDrchatNativeRange({start:'2026-12-09',end:'2026-12-29'},{...coverage,maxDays:20}),null);
+ assert.equal(period.parseDrchatNativeRange({start:'2026-12-09',end:'2026-12-29'},{...coverage,maxDays:0}),null);
+});
+test('DrChat native range: partial today requires explicit trusted coverage; calendar rollover',()=>{
+ const coverage={start:'2026-11-09',end:'2027-01-02',today:'2027-01-02',allowPartialToday:true,maxDays:90};
+ assert.deepEqual(period.drchatPresetRange('today',coverage),{start:'2027-01-02',end:'2027-01-02'});
+ assert.deepEqual(period.drchatPresetRange('last7',coverage),{start:'2026-12-27',end:'2027-01-02'});
+ assert.deepEqual(period.drchatPresetRange('month',coverage),{start:'2027-01-01',end:'2027-01-02'});
+ assert.equal(period.drchatPresetRange('today',{...coverage,allowPartialToday:false}),null);
+ assert.equal(period.drchatPresetRange('today',{...coverage,end:'2027-01-03'}),null);
+ assert.equal(period.drchatPresetRange('last7',{...coverage,start:'2026-12-29'}),null);
 });

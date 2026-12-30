@@ -5,7 +5,9 @@ import Link from 'next/link';
 import { RefreshCw, Search, ShieldCheck } from 'lucide-react';
 import { callCenterTopicLabel } from '@/lib/call-center-design';
 import { isExistingDashboardCode } from '@/lib/dashboard-registry';
-import DrchatNativeCatalogPanel from './drchat-native-catalog-panel';
+import {nativeLabels,nativeViews} from './drchat-native-category-associations';
+import {nativeCodes,parseNativeAssociations,type NativeCode} from '@/lib/drchat-native-associations';
+import {parseOperationalCatalog} from '@/lib/drchat-operational-catalog';
 import styles from './manage-dashboards.module.css';
 
 type Topic = { slug: string; nome: string };
@@ -14,6 +16,7 @@ type InventoryDashboard = {
  nome: string;
  estado: 'disponivel' | 'rascunho' | 'publicado';
  topicos: Topic[];
+ native?: {id:string;codigo:NativeCode};
 };
 type StatusFilter = 'todos' | InventoryDashboard['estado'];
 type Props = { query: string; setQuery: (value: string) => void };
@@ -34,6 +37,7 @@ export default function ManageDashboards({ query, setQuery }: Props) {
  const [rows, setRows] = useState<InventoryDashboard[]>([]);
  const [loading, setLoading] = useState(true);
  const [error, setError] = useState('');
+ const [partialError,setPartialError]=useState('');
  const [revision, setRevision] = useState(0);
  const [statusFilter, setStatusFilter] = useState<StatusFilter>('todos');
 
@@ -42,7 +46,7 @@ export default function ManageDashboards({ query, setQuery }: Props) {
   async function load() {
    setLoading(true);
    setRows([]);
-   setError('');
+   setError('');setPartialError('');
    try {
     const response = await fetch('/api/catalogo/dashboards', { cache: 'no-store', signal: controller.signal });
     const payload: unknown = await response.json();
@@ -52,7 +56,27 @@ export default function ManageDashboards({ query, setQuery }: Props) {
       && typeof payload.error === 'string' ? payload.error : 'Catálogo de dashboards indisponível.';
      throw new Error(text);
     }
-    if (!controller.signal.aborted) setRows(payload.rows);
+    const legacy=payload.rows as InventoryDashboard[];
+    if (!controller.signal.aborted) setRows(legacy);
+    try {
+     const options={cache:'no-store' as const,signal:controller.signal};
+     const associations=await fetch('/api/drchat/categorias',options);
+     if(associations.status===404)return;
+     if(!associations.ok)throw Error();
+     const links=parseNativeAssociations((await associations.json()).rows);
+     const catalog=await fetch('/api/drchat/catalogo',options);
+     if(!catalog.ok)throw Error();
+     const sources=parseOperationalCatalog((await catalog.json()).rows);
+     if(!links||!sources)throw Error();
+     const unique=Array.from(new Map(sources.map(source=>[source.id,source])).values());
+     const native:InventoryDashboard[]=unique.flatMap(source=>nativeCodes.map<InventoryDashboard>(codigo=>{
+      const topicos=links.filter(link=>link.id===source.id&&link.codigo===codigo).map(link=>({slug:link.topicSlug,nome:link.topicName}));
+      return {codigo,nome:nativeLabels[codigo]+(unique.length>1?' — '+source.nome:''),estado:topicos.length?'publicado':'disponivel',topicos,native:{id:source.id,codigo}};
+     }));
+     if(!controller.signal.aborted)setRows([...legacy,...native]);
+    }catch{
+     if(!controller.signal.aborted)setPartialError('Parte do catálogo está indisponível. Atualize para tentar novamente.');
+    }
    } catch (cause) {
     if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Falha ao consultar dashboards.');
    } finally {
@@ -114,13 +138,14 @@ export default function ManageDashboards({ query, setQuery }: Props) {
      {!loading && !error && <span className="subtle-pill">{filtered.length} resultados</span>}
     </div>
    </div>
+   {partialError&&<p className={styles.error} role="alert">{partialError}</p>}
    {loading ? <p className={styles.message} role="status">Carregando catálogo...</p>
     : error ? <div className={styles.error} role="alert">{error}</div>
     : <div className="table-wrap">
       <table>
        <thead><tr><th scope="col">Dashboard</th><th scope="col">Categorias associadas</th>
         <th scope="col">Situação</th><th scope="col">Acessar</th></tr></thead>
-       <tbody>{filtered.map(row => <tr key={row.codigo}>
+       <tbody>{filtered.map(row => <tr key={row.native?row.native.id+':'+row.codigo:row.codigo}>
         <td><span className={'table-dot ' + (row.estado === 'publicado' ? 'green' : 'yellow')} />
          <strong>{row.nome}</strong><small className={styles.code}>{row.codigo}</small></td>
         <td>{row.topicos.length} {row.topicos.length === 1 ? 'categoria' : 'categorias'}</td>
@@ -131,7 +156,7 @@ export default function ManageDashboards({ query, setQuery }: Props) {
          {row.topicos.length === 0
           ? <Link href="/topicos" className={styles.topicLink}>Vincular a categoria</Link>
           : row.topicos.map(topic => <Link key={topic.slug}
-             href={'/meus-dashboards/' + encodeURIComponent(topic.slug)
+             href={row.native?'/monitoramento/drchat/'+encodeURIComponent(row.native.id)+'?view='+nativeViews[row.native.codigo]:'/meus-dashboards/' + encodeURIComponent(topic.slug)
               + '?dashboard=' + encodeURIComponent(row.codigo)}
              className={styles.topicLink}>{callCenterTopicLabel(topic)}</Link>)}
         </div></td>
@@ -140,7 +165,6 @@ export default function ManageDashboards({ query, setQuery }: Props) {
       {filtered.length === 0 && <div className="no-results">Nenhum dashboard corresponde aos filtros informados.</div>}
      </div>}
   </section>
-  <DrchatNativeCatalogPanel query={query} revision={revision}/>
   <p className={styles.note}>Editor Visual temporariamente em pausa. Os rascunhos e dashboards publicados existentes permanecem preservados.</p>
  </>;
 }

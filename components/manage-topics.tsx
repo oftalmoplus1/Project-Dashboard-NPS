@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { FolderPlus, Folder, LoaderCircle, RefreshCw, ShieldCheck, ChevronDown, Link2, Pencil, Trash2, X, Save, Unlink } from 'lucide-react';
 import { callCenterTopicLabel } from '@/lib/call-center-design';
 import Link from 'next/link';
-import DrchatNativeCategoryAssociations from './drchat-native-category-associations';
+import {useDrchatNativeCategoryAssociations,nativeLabels,nativeViews} from './drchat-native-category-associations';
+import {nativeCodes} from '@/lib/drchat-native-associations';
 import { existingDashboards, type DashboardItem } from '@/lib/dashboard-registry';
 
 type Topico={
@@ -37,6 +38,10 @@ export default function ManageTopics(){
  const [deletingSlug,setDeletingSlug]=useState<string|null>(null);
  const [confirmSlug,setConfirmSlug]=useState('');
  const [mutating,setMutating]=useState(false);
+ const native=useDrchatNativeCategoryAssociations(opened);
+ const nativeRows=native.rows.filter(row=>row.topicSlug===opened);
+ const nativeOptions=native.state==='ready'?native.sources.flatMap(source=>nativeCodes.filter(codigo=>!nativeRows.some(row=>row.id===source.id&&row.codigo===codigo)).map(codigo=>({source,codigo}))):[];
+ const associationBusy=!!linking||unlinking||native.busy;
 
  const load=useCallback(async()=>{
   setLoading(true);
@@ -101,13 +106,15 @@ export default function ManageTopics(){
   } finally {setLoadingTopic(false);}
  }
  function toggleTopic(slug:string){
+  if(associationBusy)return;
+  native.setPending(null);native.setConfirm('');
   setPendingUnlink(null);setConfirmCode('');
   if(opened===slug){setOpened(null);return;}
   setOpened(slug);
   void loadDashboards(slug);
  }
  async function associate(slug:string,codigo:string){
-  if(linking||unlinking)return;
+  if(associationBusy)return;
   setLinking(codigo);
   setError('');
   setMessage('');
@@ -130,14 +137,15 @@ export default function ManageTopics(){
  }
 
  function prepareUnlink(slug:string,dashboard:DashboardItem){
-  if(unlinking||linking)return;
+  if(associationBusy)return;
+  native.setPending(null);native.setConfirm('');
   setPendingUnlink({slug,codigo:dashboard.codigo,nome:dashboard.nome});
   setConfirmCode('');setError('');setMessage('');
  }
  async function unlinkDashboard(event:FormEvent<HTMLFormElement>){
   event.preventDefault();
   const target=pendingUnlink;
-  if(!target||confirmCode!==target.codigo||unlinking||linking)return;
+  if(!target||confirmCode!==target.codigo||associationBusy)return;
   setUnlinking(true);setError('');setMessage('');
   try{
    const response=await fetch('/api/catalogo/topicos/'+encodeURIComponent(target.slug)+'/dashboards',{
@@ -281,7 +289,10 @@ export default function ManageTopics(){
        </div>
        {loadingTopic?<p role="status">Carregando dashboards...</p>
        :<>
-        {(itemsByTopic[t.slug]??[]).length===0
+        {native.state==='loading'&&<p role="status">Carregando dashboards...</p>}
+        {native.state==='error'&&<p role="alert">Parte do catálogo está indisponível. <button type="button" className="outline-button" onClick={()=>void native.load()}>Tentar novamente</button></p>}
+        {native.message&&<p role="status">{native.message}</p>}
+        {(itemsByTopic[t.slug]??[]).length===0&&nativeRows.length===0&&['ready','disabled'].includes(native.state)
          ?<p>Nenhum dashboard associado.</p>
          :<ul className="topic-dashboard-items">
           {(itemsByTopic[t.slug]??[]).map(d=><li key={d.codigo} className="topic-dashboard-entry">
@@ -290,7 +301,7 @@ export default function ManageTopics(){
             <div className="topic-dashboard-entry-actions">
              <small>{d.estado}</small>
              <button type="button" className="outline-button topic-unlink-button"
-              onClick={()=>prepareUnlink(t.slug,d)} disabled={unlinking||!!linking||loadingTopic}
+              onClick={()=>prepareUnlink(t.slug,d)} disabled={associationBusy||loadingTopic}
               aria-label={`Remover ${d.nome} da categoria ${callCenterTopicLabel(t)}`}>
               <Unlink size={14}/> Remover
              </button>
@@ -313,20 +324,44 @@ export default function ManageTopics(){
              </div>
             </form>}
           </li>)}
+          {nativeRows.map(d=><li className="topic-dashboard-entry" key={d.id+':'+d.codigo}>
+           <div className="topic-dashboard-row">
+            <Link href={'/monitoramento/drchat/'+encodeURIComponent(d.id)+'?view='+nativeViews[d.codigo]}>{nativeLabels[d.codigo]}</Link>
+            <div className="topic-dashboard-entry-actions">
+             <small>publicado</small>
+             <button type="button" className="outline-button topic-unlink-button" disabled={associationBusy}
+              onClick={()=>{setPendingUnlink(null);setConfirmCode('');native.setPending(d);native.setConfirm('');}}>
+              <Unlink size={14}/> Remover
+             </button>
+            </div>
+           </div>
+           {native.pending?.id===d.id&&native.pending.codigo===d.codigo&&
+            <form className="topic-unlink-confirm" onSubmit={event=>{event.preventDefault();void native.mutate(d.id,d.codigo,true);}}>
+             <strong>Remover “{nativeLabels[d.codigo]}” apenas de {callCenterTopicLabel(t)}?</strong>
+             <p>Os dados e as permissões da fonte serão preservados.</p>
+             <label htmlFor={'unlink-native-'+d.id+'-'+d.codigo}>Digite <b>{d.codigo}</b> para confirmar</label>
+             <div className="topic-create-row">
+              <input id={'unlink-native-'+d.id+'-'+d.codigo} value={native.confirm} autoComplete="off"
+               onChange={event=>native.setConfirm(event.target.value)} disabled={native.busy}/>
+              <button type="submit" className="primary-button" disabled={associationBusy||native.confirm!==d.codigo}><Unlink size={14}/> Confirmar remoção</button>
+              <button type="button" className="outline-button" disabled={native.busy} onClick={()=>native.setPending(null)}>Cancelar</button>
+             </div>
+            </form>}
+          </li>)}
          </ul>}
         <div className="topic-association-options">
          <strong>Adicionar dashboard existente</strong>
          {existingDashboards.filter(d=>!(itemsByTopic[t.slug]??[]).some(current=>current.codigo===d.codigo)).map(d=>
            <button type="button" key={d.codigo} className="outline-button"
-            onClick={()=>void associate(t.slug,d.codigo)} disabled={!!linking||loadingTopic}>
+            onClick={()=>void associate(t.slug,d.codigo)} disabled={associationBusy||loadingTopic}>
             <Link2 size={15}/> {linking===d.codigo?'Associando...':d.nome}
            </button>
          )}
-         {existingDashboards.every(d=>(itemsByTopic[t.slug]??[]).some(current=>current.codigo===d.codigo))
+         {nativeOptions.map(({source,codigo})=><button type="button" key={source.id+':'+codigo} className="outline-button" title={source.nome} disabled={associationBusy} onClick={()=>void native.mutate(source.id,codigo,false)}><Link2 size={15}/> {nativeLabels[codigo]}{native.sources.length>1?' — '+source.nome:''}</button>)}
+         {['ready','disabled'].includes(native.state)&&nativeOptions.length===0&&existingDashboards.every(d=>(itemsByTopic[t.slug]??[]).some(current=>current.codigo===d.codigo))
            &&<small>Todos os dashboards existentes estão associados.</small>}
         </div>
        </>}
-       <DrchatNativeCategoryAssociations key={t.slug} slug={t.slug}/>
       </div>}
      </div>)}
    </div>}

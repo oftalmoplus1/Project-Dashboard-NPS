@@ -10,6 +10,7 @@ import callCenterStyles from './call-center.module.css';
 import SectionContent from './section-content';
 import LogoutButton from './logout-button';
 import {parseOperationalCatalog,type OperationalCatalogItem} from '@/lib/drchat-operational-catalog';
+import {parseNativeAssociations,type NativeAssociation} from '@/lib/drchat-native-associations';
 import type { DashboardItem } from '@/lib/dashboard-registry';
 
 type TopicView={
@@ -19,6 +20,8 @@ type TopicView={
  activeCode:string|null;
 };
 type TopicNav={nome:string;slug:string};
+const isOldDrchatReport=(item:OperationalCatalogItem)=>item.topicSlug==='drchat'&&item.nome.trim().toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'')==='relatorio drchat';
+const nativeMenuViews={ 'drchat-visao-geral':{view:'overview',label:'Visão geral DrChat'}, 'drchat-plataformas':{view:'platform',label:'Conversas por plataforma'}, 'drchat-origens':{view:'origin',label:'Conversas por origem'} } as const;
 
 
 export default function AppShell({section,callView='overview',role,topic}:{section:Section;callView?:CallCenterView;role:'administrador'|'gestor';topic?:TopicView}){
@@ -77,6 +80,7 @@ export default function AppShell({section,callView='overview',role,topic}:{secti
 
  const [topics,setTopics]=useState<TopicNav[]>([]);
  const [operational,setOperational]=useState<OperationalCatalogItem[]>([]);
+ const [nativeMenu,setNativeMenu]=useState<NativeAssociation[]>([]);
  const [topicsLoading,setTopicsLoading]=useState(true);
  useEffect(()=>{setDark(window.localStorage.getItem('dashboard-theme')==='dark');setThemeReady(true)},[]);
  useEffect(()=>{if(!themeReady)return;document.documentElement.dataset.theme=dark?'dark':'light';window.localStorage.setItem('dashboard-theme',dark?'dark':'light')},[dark,themeReady]);
@@ -102,12 +106,19 @@ export default function AppShell({section,callView='overview',role,topic}:{secti
   }
   let request=0;
   async function getOperational(){
-   const id=++request;setOperational([]);
+   const id=++request;setOperational([]);setNativeMenu([]);
    try{
     const response=await fetch('/api/drchat/catalogo',{cache:'no-store',redirect:'error'});
     if(!response.ok)return;
     const data=await response.json();const rows=parseOperationalCatalog(data?.rows);
-    if(live&&id===request&&rows)setOperational(rows);
+    if(live&&id===request&&rows)setOperational(rows.filter(item=>!isOldDrchatReport(item)));
+    if(role==='gestor'&&rows?.some(isOldDrchatReport)){
+     const oldIds=new Set(rows.filter(isOldDrchatReport).map(item=>item.id));
+     const nativeResponse=await fetch('/api/drchat/categorias',{cache:'no-store',redirect:'error'});
+     if(!nativeResponse.ok)return;
+     const native=parseNativeAssociations((await nativeResponse.json()).rows);
+     if(live&&id===request&&native)setNativeMenu(native.filter(item=>oldIds.has(item.id)));
+    }
    }catch{/* fail closed */}
   }
   void getTopics();void getOperational();
@@ -116,7 +127,7 @@ export default function AppShell({section,callView='overview',role,topic}:{secti
   window.addEventListener('focus',onFocus);
   window.addEventListener('dashboard-topics-updated',onTopicsChanged);
   return ()=>{live=false;window.removeEventListener('dashboard-topics-updated',onTopicsChanged);window.removeEventListener('focus',onFocus);};
- },[pathname]);
+ },[pathname,role]);
  useEffect(()=>{setMobileOpen(false)},[pathname]);
  useEffect(()=>{setSidebarCollapsed(window.localStorage.getItem('dashboard-sidebar-collapsed')==='true');setSidebarReady(true)},[]);
  useEffect(()=>{if(sidebarReady)window.localStorage.setItem('dashboard-sidebar-collapsed',String(sidebarCollapsed))},[sidebarCollapsed,sidebarReady]);
@@ -144,7 +155,7 @@ export default function AppShell({section,callView='overview',role,topic}:{secti
         <div id={`nav-group-${group}`} className={`accordion-panel ${expanded?'expanded':''}`} inert={!expanded && !(sidebarCollapsed && desktopNav)}>
           <div className="accordion-panel-inner">
             {group==='Meus Dashboards' && topicsLoading && <span className="nav-no-access">Carregando categorias...</span>}
-            {group==='Meus Dashboards' && !topicsLoading && topics.length===0 && operational.length===0 && <span className="nav-no-access">Nenhuma categoria autorizada.</span>}
+            {group==='Meus Dashboards' && !topicsLoading && topics.length===0 && operational.length===0 && nativeMenu.length===0 && <span className="nav-no-access">Nenhuma categoria autorizada.</span>}
             {group==='Meus Dashboards' && topics.map(t=><Link
               key={t.slug} href={`/meus-dashboards/${t.slug}`} title={callCenterTopicLabel(t)}
               className={`nav-item nav-topic-item ${topic?.slug===t.slug?'active':''}`}
@@ -152,6 +163,7 @@ export default function AppShell({section,callView='overview',role,topic}:{secti
               <Folder size={18} strokeWidth={1.9}/><span className="nav-item-label">{callCenterTopicLabel(t)}</span>
              </Link>)}
             {group==='Meus Dashboards' && operational.map(d=><Link key={d.topicSlug+':'+d.id} href={'/monitoramento/drchat/'+encodeURIComponent(d.id)} title={d.topicName+' · '+d.nome} className="nav-item nav-topic-item"><Tv size={18} strokeWidth={1.9}/><span className="nav-item-label">{d.topicName+' · '+d.nome}</span></Link>)}
+            {group==='Meus Dashboards' && nativeMenu.map(d=><Link key={d.topicSlug+':'+d.id+':'+d.codigo} href={'/monitoramento/drchat/'+encodeURIComponent(d.id)+'?view='+nativeMenuViews[d.codigo].view} title={d.topicName+' · '+nativeMenuViews[d.codigo].label} className="nav-item nav-topic-item"><Tv size={18} strokeWidth={1.9}/><span className="nav-item-label">{d.topicName+' · '+nativeMenuViews[d.codigo].label}</span></Link>)}
             {items.map(item=>{const Icon=item.icon;return <Link key={item.slug} href={`/${item.slug}`} title={item.label} className={`nav-item ${section===item.slug?'active':''}`} aria-current={section===item.slug?'page':undefined}><Icon size={18} strokeWidth={1.9}/><span className="nav-item-label">{item.label}</span></Link>})}
           </div>
         </div>
